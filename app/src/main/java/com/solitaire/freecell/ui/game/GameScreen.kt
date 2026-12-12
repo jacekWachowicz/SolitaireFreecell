@@ -1,13 +1,12 @@
 package com.solitaire.freecell.ui.game
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +80,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -135,10 +135,30 @@ private data class CardFlightAnimation(
     val isFoundationTarget: Boolean,
 )
 
+private fun Modifier.animatedHudCollapse(
+    fractionProvider: () -> Float,
+    slideFromTop: Boolean,
+): Modifier = this.layout { measurable, constraints ->
+    val f = fractionProvider().coerceIn(0f, 1f)
+    if (f <= 0.001f) {
+        layout(0, 0) {}
+    } else {
+        val placeable = measurable.measure(constraints)
+        val visibleHeight = (placeable.height * f).roundToInt()
+        val yOffset = if (slideFromTop) visibleHeight - placeable.height else 0
+        layout(placeable.width, visibleHeight) {
+            placeable.placeRelativeWithLayer(0, yOffset) {
+                alpha = f
+            }
+        }
+    }
+}
+
 @Composable
 fun GameScreen(
     uiState: MainUiState,
-    zenRevealProgress: Float = 0f,
+    isZenBackActive: Boolean = false,
+    zenRevealProgressProvider: () -> Float = { 0f },
     onCardTapped: (CardLocation, Int?) -> Unit,
     onEmptySlotTapped: (CardLocation) -> Unit,
     onCardDropped: (CardLocation, Int?, CardLocation) -> Boolean,
@@ -182,6 +202,29 @@ fun GameScreen(
     val currentOnCardTapped by rememberUpdatedState(onCardTapped)
     val currentOnCardDropped by rememberUpdatedState(onCardDropped)
     val currentIsBusy by rememberUpdatedState(uiState.isAutoCompleting || uiState.isGeneratingDeal)
+
+    // Unified HUD reveal fraction [0f = Zen, 1f = Full HUD] shared between toggle and predictive back
+    val hudAnim = remember { Animatable(if (isZenMode) 0f else 1f) }
+    LaunchedEffect(isZenMode) {
+        if (!isZenMode && isZenBackActive) {
+            hudAnim.snapTo(1f)
+        } else {
+            hudAnim.animateTo(
+                targetValue = if (isZenMode) 0f else 1f,
+                animationSpec = tween(
+                    durationMillis = 220,
+                    easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f),
+                ),
+            )
+        }
+    }
+    val hudFractionProvider: () -> Float = {
+        if (isZenMode && isZenBackActive) {
+            maxOf(hudAnim.value, zenRevealProgressProvider())
+        } else {
+            hudAnim.value
+        }
+    }
 
     val pendingAnimationCards = uiState.lastMoveBatch
         ?.takeIf { it.id != processedBatchId }
@@ -384,12 +427,12 @@ fun GameScreen(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Top HUD (hidden smoothly in Zen Mode)
-                    AnimatedVisibility(
-                        visible = !isZenMode,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                        modifier = hudWrapperModifier,
+                    // Unified Top HUD (single smooth motion for both Zen button & Predictive Back)
+                    Box(
+                        modifier = hudWrapperModifier.animatedHudCollapse(
+                            fractionProvider = hudFractionProvider,
+                            slideFromTop = true,
+                        ),
                     ) {
                         if (isLandscape) {
                             LandscapeTopHud(
@@ -828,78 +871,19 @@ fun GameScreen(
                         }
                     }
 
-                    // Bottom Action Bar in Portrait (hidden in Zen Mode; icon-only in compact split screen)
-                    AnimatedVisibility(
-                        visible = !isLandscape && !isZenMode,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                        modifier = hudWrapperModifier,
-                    ) {
-                        PortraitBottomBar(
-                            canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
-                            showLabels = !isCompactHeight,
-                            menuExpanded = menuExpanded,
-                            onMenuToggle = { menuExpanded = it },
-                            onNewGame = onOpenNewGameDialog,
-                            onHint = onHint,
-                            onUndo = onUndo,
-                            onNavigateHome = onNavigateHome,
-                            onNavigateStats = onNavigateStats,
-                            onOpenSettings = onOpenSettings,
-                        )
-                    }
-                }
-
-                // Live Predictive Back HUD Reveal while dragging out of Zen Mode
-                if (isZenMode && zenRevealProgress > 0.001f) {
-                    Box(
-                        modifier = hudWrapperModifier
-                            .align(Alignment.TopCenter)
-                            .graphicsLayer {
-                                alpha = zenRevealProgress
-                                translationY = -(1f - zenRevealProgress) * with(density) { 48.dp.toPx() }
-                            },
-                    ) {
-                        if (isLandscape) {
-                            LandscapeTopHud(
-                                uiState = uiState,
-                                game = game,
-                                showHintPenalty = showHintPenaltyBadge,
-                                menuExpanded = false,
-                                onMenuToggle = {},
-                                onNavigateHome = onNavigateHome,
-                                onNavigateStats = onNavigateStats,
-                                onOpenSettings = onOpenSettings,
-                                onUndo = onUndo,
-                                onHint = onHint,
-                                onOpenNewGameDialog = onOpenNewGameDialog,
-                            )
-                        } else {
-                            PortraitTopHud(
-                                uiState = uiState,
-                                game = game,
-                                compact = isCompactHeight,
-                                showHintPenalty = showHintPenaltyBadge,
-                                onNavigateHome = onNavigateHome,
-                                onToggleZenMode = onToggleZenMode,
-                            )
-                        }
-                    }
-
+                    // Bottom Action Bar in Portrait (single unified motion for Zen & Predictive Back)
                     if (!isLandscape) {
                         Box(
-                            modifier = hudWrapperModifier
-                                .align(Alignment.BottomCenter)
-                                .graphicsLayer {
-                                    alpha = zenRevealProgress
-                                    translationY = (1f - zenRevealProgress) * with(density) { 56.dp.toPx() }
-                                },
+                            modifier = hudWrapperModifier.animatedHudCollapse(
+                                fractionProvider = hudFractionProvider,
+                                slideFromTop = false,
+                            ),
                         ) {
                             PortraitBottomBar(
                                 canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
                                 showLabels = !isCompactHeight,
-                                menuExpanded = false,
-                                onMenuToggle = {},
+                                menuExpanded = menuExpanded,
+                                onMenuToggle = { menuExpanded = it },
                                 onNewGame = onOpenNewGameDialog,
                                 onHint = onHint,
                                 onUndo = onUndo,
@@ -922,7 +906,9 @@ fun GameScreen(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(12.dp)
-                            .alpha(0.55f * (1f - zenRevealProgress)),
+                            .graphicsLayer {
+                                alpha = 0.55f * (1f - hudFractionProvider())
+                            },
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.FullscreenExit,
@@ -939,7 +925,9 @@ fun GameScreen(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(12.dp)
-                            .alpha(0.75f),
+                            .graphicsLayer {
+                                alpha = 0.75f * hudFractionProvider()
+                            },
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Fullscreen,

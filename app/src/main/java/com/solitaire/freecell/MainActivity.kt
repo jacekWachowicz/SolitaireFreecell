@@ -15,7 +15,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,12 +24,14 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -58,6 +62,7 @@ import com.solitaire.freecell.ui.i18n.ProvideAppLocale
 import com.solitaire.freecell.ui.stats.StatsScreen
 import com.solitaire.freecell.ui.theme.FreeCellSolitaireTheme
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
+import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
@@ -105,6 +110,7 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val lifecycleOwner = LocalLifecycleOwner.current
 
+            val emphasizedEasing = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
             val backProgressAnim = remember { Animatable(0f) }
             val commitExitAnim = remember { Animatable(0f) }
             var isZenBackGesture by remember { mutableStateOf(false) }
@@ -132,6 +138,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Clear Zen predictive-back state cleanly one frame after zenMode becomes false
+            LaunchedEffect(uiState.settings.zenMode) {
+                if (!uiState.settings.zenMode && isZenBackGesture) {
+                    withFrameNanos { }
+                    backProgressAnim.snapTo(0f)
+                    isZenBackGesture = false
+                }
+            }
+
             PredictiveBackHandler(enabled = uiState.currentScreen != AppScreen.HOME) { progress ->
                 val zenActive = uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode
                 isZenBackGesture = zenActive
@@ -143,26 +158,23 @@ class MainActivity : ComponentActivity() {
                     if (zenActive) {
                         backProgressAnim.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                            animationSpec = tween(durationMillis = 160, easing = emphasizedEasing),
                         )
                         viewModel.setZenMode(false)
-                        backProgressAnim.snapTo(0f)
-                        isZenBackGesture = false
                     } else {
                         commitExitAnim.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            animationSpec = tween(durationMillis = 200, easing = emphasizedEasing),
                         )
                         wasFromPredictiveBack = true
                         viewModel.navigateToHome()
                         backProgressAnim.snapTo(0f)
                         commitExitAnim.snapTo(0f)
-                        isZenBackGesture = false
                     }
                 } catch (_: CancellationException) {
                     backProgressAnim.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = 180, easing = emphasizedEasing),
                     )
                     commitExitAnim.snapTo(0f)
                     isZenBackGesture = false
@@ -176,6 +188,7 @@ class MainActivity : ComponentActivity() {
                     useDynamicColor = uiState.settings.useDynamicColor,
                 ) {
                     val isDarkTheme = LocalIsDarkTheme.current
+                    val palette = LocalSolitaireCardPalette.current
                     val density = LocalDensity.current
                     val deviceCornerRadius = rememberDeviceCornerRadiusDp()
 
@@ -189,23 +202,31 @@ class MainActivity : ComponentActivity() {
                             statusBarStyle = barStyle,
                             navigationBarStyle = barStyle,
                         )
+                        window.decorView.setBackgroundColor(palette.tableCenter.toArgb())
                     }
 
-                    val p = backProgressAnim.value.coerceIn(0f, 1f)
-                    val c = commitExitAnim.value.coerceIn(0f, 1f)
-                    val isNavigatingBackOverlay =
-                        !isZenBackGesture && (p > 0.001f || c > 0.001f) && uiState.currentScreen != AppScreen.HOME
-                    val zenRevealProgress = if (isZenBackGesture) p else 0f
+                    // Derived boolean avoids recomposing trees on every drag pixel!
+                    val showPredictiveOverlay by remember(uiState.currentScreen, isZenBackGesture) {
+                        derivedStateOf {
+                            !isZenBackGesture &&
+                                uiState.currentScreen != AppScreen.HOME &&
+                                (backProgressAnim.value > 0.001f || commitExitAnim.value > 0.001f)
+                        }
+                    }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        if (isNavigatingBackOverlay) {
-                            // Underlying Home screen settles back gently as active screen exits (Google Settings style)
-                            val bgScale = 1.0f + 0.05f * (1f - p) * (1f - c)
-                            val scrimAlpha = (1f - p) * 0.28f * (1f - c)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.tableCenter),
+                    ) {
+                        if (showPredictiveOverlay) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
+                                        val p = backProgressAnim.value.coerceIn(0f, 1f)
+                                        val c = commitExitAnim.value.coerceIn(0f, 1f)
+                                        val bgScale = 1.0f + 0.05f * (1f - p) * (1f - c)
                                         scaleX = bgScale
                                         scaleY = bgScale
                                     },
@@ -222,10 +243,17 @@ class MainActivity : ComponentActivity() {
                                     onOpenStats = viewModel::navigateToStats,
                                     onOpenSettings = viewModel::openSettings,
                                 )
-                                Box(
+                                Spacer(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(ComposeColor.Black.copy(alpha = scrimAlpha)),
+                                        .drawBehind {
+                                            val p = backProgressAnim.value.coerceIn(0f, 1f)
+                                            val c = commitExitAnim.value.coerceIn(0f, 1f)
+                                            val scrimAlpha = (1f - p) * 0.26f * (1f - c)
+                                            if (scrimAlpha > 0.001f) {
+                                                drawRect(ComposeColor.Black.copy(alpha = scrimAlpha))
+                                            }
+                                        },
                                 )
                             }
                         }
@@ -234,7 +262,9 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    if (isNavigatingBackOverlay) {
+                                    if (showPredictiveOverlay) {
+                                        val p = backProgressAnim.value.coerceIn(0f, 1f)
+                                        val c = commitExitAnim.value.coerceIn(0f, 1f)
                                         val dir = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                                         val fgScale = (1f - 0.16f * p) * (1f - 0.10f * c)
                                         val shiftDp = p * 44f + c * 54f
@@ -258,22 +288,22 @@ class MainActivity : ComponentActivity() {
                                     } else if (screenRank(targetState) >= screenRank(initialState)) {
                                         (
                                             slideInHorizontally(
-                                                animationSpec = tween(290, easing = FastOutSlowInEasing),
-                                            ) { (it * 0.14f).roundToInt() } + fadeIn(tween(240))
+                                                animationSpec = tween(280, easing = emphasizedEasing),
+                                            ) { (it * 0.12f).roundToInt() } + fadeIn(tween(220))
                                             ) togetherWith (
                                             slideOutHorizontally(
-                                                animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                            ) { -(it * 0.08f).roundToInt() } + fadeOut(tween(190))
+                                                animationSpec = tween(240, easing = emphasizedEasing),
+                                            ) { -(it * 0.06f).roundToInt() } + fadeOut(tween(170))
                                             )
                                     } else {
                                         (
                                             slideInHorizontally(
-                                                animationSpec = tween(280, easing = FastOutSlowInEasing),
-                                            ) { -(it * 0.10f).roundToInt() } + fadeIn(tween(230))
+                                                animationSpec = tween(260, easing = emphasizedEasing),
+                                            ) { -(it * 0.08f).roundToInt() } + fadeIn(tween(220))
                                             ) togetherWith (
                                             slideOutHorizontally(
-                                                animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                            ) { (it * 0.14f).roundToInt() } + fadeOut(tween(190))
+                                                animationSpec = tween(240, easing = emphasizedEasing),
+                                            ) { (it * 0.12f).roundToInt() } + fadeOut(tween(170))
                                             )
                                     }
                                 },
@@ -294,7 +324,10 @@ class MainActivity : ComponentActivity() {
 
                                     AppScreen.GAME -> GameScreen(
                                         uiState = uiState,
-                                        zenRevealProgress = zenRevealProgress,
+                                        isZenBackActive = isZenBackGesture,
+                                        zenRevealProgressProvider = {
+                                            if (isZenBackGesture) backProgressAnim.value.coerceIn(0f, 1f) else 0f
+                                        },
                                         onCardTapped = viewModel::onCardTapped,
                                         onEmptySlotTapped = viewModel::onEmptySlotTapped,
                                         onCardDropped = viewModel::onCardDropped,

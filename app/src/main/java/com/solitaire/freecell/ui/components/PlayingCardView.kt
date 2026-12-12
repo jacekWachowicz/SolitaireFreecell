@@ -59,6 +59,7 @@ import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardColor
 import com.solitaire.freecell.domain.model.Rank
 import com.solitaire.freecell.domain.model.Suit
+import com.solitaire.freecell.ui.theme.GoogleSansFontFamily
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 
@@ -238,6 +239,7 @@ fun PlayingCardView(
                 text = card.rank.label,
                 color = suitColor,
                 style = TextStyle(
+                    fontFamily = GoogleSansFontFamily,
                     fontSize = rankFontSize,
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = rankFontSize,

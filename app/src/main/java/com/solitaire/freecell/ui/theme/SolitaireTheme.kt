@@ -17,7 +17,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.solitaire.freecell.R
@@ -406,32 +410,83 @@ val LocalSolitaireCardPalette = staticCompositionLocalOf {
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
+@OptIn(ExperimentalTextApi::class)
+val GoogleSansFontFamily: FontFamily = FontFamily(
+    Font(
+        resId = R.font.google_sans,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400)),
+    ),
+    Font(
+        resId = R.font.google_sans,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500)),
+    ),
+    Font(
+        resId = R.font.google_sans,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600)),
+    ),
+    Font(
+        resId = R.font.google_sans,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
+    ),
+    Font(
+        resId = R.font.google_sans,
+        weight = FontWeight.ExtraBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
+    ),
+    Font(
+        resId = R.font.google_sans,
+        weight = FontWeight.Black,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
+    ),
+)
+
+private val BaseTypography = Typography()
+
 private val SolitaireTypography = Typography(
+    displayLarge = BaseTypography.displayLarge.copy(fontFamily = GoogleSansFontFamily),
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = GoogleSansFontFamily),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = GoogleSansFontFamily),
+    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = GoogleSansFontFamily),
     headlineMedium = TextStyle(
+        fontFamily = GoogleSansFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
     ),
+    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = GoogleSansFontFamily),
     titleLarge = TextStyle(
+        fontFamily = GoogleSansFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
     ),
     titleMedium = TextStyle(
+        fontFamily = GoogleSansFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
     ),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = GoogleSansFontFamily),
+    bodyLarge = BaseTypography.bodyLarge.copy(fontFamily = GoogleSansFontFamily),
     bodyMedium = TextStyle(
+        fontFamily = GoogleSansFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
+    bodySmall = BaseTypography.bodySmall.copy(fontFamily = GoogleSansFontFamily),
+    labelLarge = BaseTypography.labelLarge.copy(fontFamily = GoogleSansFontFamily),
     labelMedium = TextStyle(
+        fontFamily = GoogleSansFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
+    labelSmall = BaseTypography.labelSmall.copy(fontFamily = GoogleSansFontFamily),
 )
 
 @Composable
