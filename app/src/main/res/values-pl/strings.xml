@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FreeCell Solitaire</string>
+    <string name="app_subtitle">Edycja Klasyczna</string>
+
+    <!-- Navigation & General -->
+    <string name="home">Start</string>
+    <string name="stats">Statystyki</string>
+    <string name="settings">Ustawienia</string>
+    <string name="menu">Menu</string>
+    <string name="back">Wstecz</string>
+    <string name="close">Zamknij</string>
+    <string name="cancel">Anuluj</string>
+    <string name="confirm">Potwierdź</string>
+    <string name="continue_action">Kontynuuj</string>
+
+    <!-- Home Screen -->
+    <string name="continue_game">Kontynuuj grę</string>
+    <string name="deal_number_short">Rozdanie #%d</string>
+    <string name="choose_difficulty">Wybierz poziom trudności</string>
+    <string name="preparing_deal">Przygotowywanie rozdania…</string>
+    <string name="wins_summary">%1$d wygr. (%2$d%%)</string>
+
+    <!-- Difficulties -->
+    <string name="difficulty_easy">Łatwy</string>
+    <string name="difficulty_medium">Średni</string>
+    <string name="difficulty_hard">Trudny</string>
+    <string name="difficulty_expert">Ekspert</string>
+    <string name="difficulty_easy_desc">Przyjazny układ, szybkie zwycięstwa</string>
+    <string name="difficulty_medium_desc">Klasyczne, zbalansowane wyzwanie</string>
+    <string name="difficulty_hard_desc">Głębiej schowane niskie karty</string>
+    <string name="difficulty_expert_desc">Wymagające układy, najwięcej XP</string>
+    <string name="base_xp_label">%d baz. XP</string>
+    <string name="xp_with_streak_label">+%d XP</string>
+
+    <!-- Progression & Tiers -->
+    <string name="level_short">Poz. %d</string>
+    <string name="level_label">Poziom %d</string>
+    <string name="xp_progress_label">%1$d / %2$d XP</string>
+    <string name="total_xp_label">%d XP łącznie</string>
+    <string name="streak_count">Seria: %d</string>
+    <string name="multiplier_badge">%1$s XP</string>
+    <string name="tier_bronze">Początkujący</string>
+    <string name="tier_silver">Gracz</string>
+    <string name="tier_gold">Strateg</string>
+    <string name="tier_platinum">Mistrz</string>
+    <string name="tier_diamond">Arcymistrz</string>
+    <string name="tier_legend">Legenda</string>
+
+    <!-- Game HUD & Actions -->
+    <string name="score_label">Wynik</string>
+    <string name="moves_label">Ruchy</string>
+    <string name="time_label">Czas</string>
+    <string name="new_game">Nowa gra</string>
+    <string name="hint">Podpowiedź</string>
+    <string name="undo">Cofnij</string>
+    <string name="auto_complete">Auto-dokończ</string>
+    <string name="restart_deal">Powtórz rozdanie</string>
+    <string name="change_difficulty">Zmień trudność</string>
+    <string name="next_deal">Następna gra</string>
+
+    <!-- Dialogs -->
+    <string name="victory_title">Zwycięstwo!</string>
+    <string name="victory_subtitle">Rozdanie #%1$d · %2$s</string>
+    <string name="xp_earned_title">Zdobyte doświadczenie</string>
+    <string name="base_xp_row">Bazowe XP (%s)</string>
+    <string name="streak_bonus_row">Mnożnik serii (%1$d z rzędu)</string>
+    <string name="total_xp_row">Łącznie zdobyte XP</string>
+    <string name="level_up_banner">Awans! Osiągnięto poziom %d</string>
+
+    <string name="no_more_moves_title">Brak dostępnych ruchów</string>
+    <string name="no_more_moves_message">Nie ma już żadnych produktywnych ruchów na stole. Możesz cofnąć ostatnie ruchy, powtórzyć to rozdanie albo zacząć nową grę.</string>
+
+    <string name="streak_reset_title">Zresetować serię wygranych?</string>
+    <string name="streak_reset_message">Porzucenie rozpoczętej gry zresetuje aktualną serię zwycięstw (%d z rzędu). Czy na pewno chcesz kontynuować?</string>
+
+    <string name="new_game_dialog_title">Nowa gra</string>
+    <string name="new_game_dialog_subtitle">Wybierz trudność lub powtórz bieżące rozdanie</string>
+
+    <!-- Statistics -->
+    <string name="stats_overview">Ogólny postęp</string>
+    <string name="stats_all">Wszystkie</string>
+    <string name="stat_games_played">Rozegrane gry</string>
+    <string name="stat_games_won">Wygrane gry</string>
+    <string name="stat_win_rate">Skuteczność</string>
+    <string name="stat_current_streak">Aktualna seria</string>
+    <string name="stat_best_streak">Najlepsza seria</string>
+    <string name="stat_best_time">Najlepszy czas</string>
+    <string name="stat_fewest_moves">Najmniej ruchów</string>
+    <string name="stat_highest_score">Najwyższy wynik</string>
+    <string name="stat_current_multiplier">Mnożnik XP</string>
+    <string name="reset_stats">Resetuj statystyki</string>
+    <string name="reset_stats_confirm_title">Zresetować wszystkie statystyki?</string>
+    <string name="reset_stats_confirm_message">Spowoduje to trwałe usunięcie punktów XP, poziomu, serii zwycięstw oraz rekordów.</string>
+
+    <!-- Settings -->
+    <string name="settings_language">Język</string>
+    <string name="language_polish">Polski</string>
+    <string name="language_english">English</string>
+    <string name="language_system">Systemowy</string>
+    <string name="settings_gameplay">Rozgrywka</string>
+    <string name="settings_auto_safe_move">Automatyczne odkładanie bezpiecznych kart</string>
+    <string name="settings_auto_safe_move_desc">Automatycznie przenoś karty na stosy końcowe, gdy nie blokują już kart przeciwnego koloru</string>
+    <string name="settings_single_tap_move">Inteligentny ruch jednym dotknięciem</string>
+    <string name="settings_single_tap_move_desc">Pojedyncze dotknięcie karty przenosi ją w najlepsze dozwolone miejsce</string>
+    <string name="settings_show_timer_score">Pokazuj czas i wynik</string>
+    <string name="settings_appearance">Wygląd</string>
+    <string name="settings_table_theme">Motyw stołu</string>
+    <string name="theme_classic_green">Klasyczny Szmaragd</string>
+</resources>

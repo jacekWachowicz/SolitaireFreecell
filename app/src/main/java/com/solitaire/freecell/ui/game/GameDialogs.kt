@@ -1,0 +1,514 @@
+package com.solitaire.freecell.ui.game
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.solitaire.freecell.R
+import com.solitaire.freecell.domain.engine.XpCalculator
+import com.solitaire.freecell.domain.model.Difficulty
+import com.solitaire.freecell.domain.model.GameState
+import com.solitaire.freecell.domain.model.LevelProgress
+import com.solitaire.freecell.domain.model.PlayerProfile
+import com.solitaire.freecell.domain.model.XpAward
+import com.solitaire.freecell.ui.components.LevelBadge
+import com.solitaire.freecell.ui.components.XpProgressBar
+import com.solitaire.freecell.ui.components.formatMultiplier
+import com.solitaire.freecell.ui.home.accentColor
+import com.solitaire.freecell.ui.home.difficultyName
+import com.solitaire.freecell.ui.i18n.appString
+import com.solitaire.freecell.ui.stats.formatElapsedTime
+import com.solitaire.freecell.ui.theme.LocalSolitaireTheme
+
+@Composable
+fun VictoryDialog(
+    gameState: GameState,
+    award: XpAward,
+    finalLevelProgress: LevelProgress,
+    onNextDeal: () -> Unit,
+    onChangeDifficulty: () -> Unit,
+    onOpenStats: () -> Unit,
+) {
+    val theme = LocalSolitaireTheme.current
+    val initialTotalXp = (finalLevelProgress.totalXp - award.totalXpEarned).coerceAtLeast(0L)
+    val startProgress = remember(award) { XpCalculator.calculateLevelProgress(initialTotalXp) }
+    val barProgress = remember(award) { Animatable(startProgress.progressFraction) }
+    var displayedLevel by remember(award) { mutableIntStateOf(startProgress.level) }
+
+    LaunchedEffect(award) {
+        if (award.levelsGained > 0) {
+            barProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+            )
+            displayedLevel = finalLevelProgress.level
+            barProgress.snapTo(0f)
+        }
+        barProgress.animateTo(
+            targetValue = finalLevelProgress.progressFraction,
+            animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        )
+    }
+
+    val displayedProgress = if (displayedLevel == finalLevelProgress.level) {
+        finalLevelProgress
+    } else {
+        startProgress
+    }
+
+    Dialog(onDismissRequest = {}) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF0E3920),
+            border = BorderStroke(1.5.dp, theme.goldAccent.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = null,
+                    tint = theme.goldAccent,
+                    modifier = Modifier.size(46.dp),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = appString(R.string.victory_title),
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = appString(
+                        R.string.victory_subtitle,
+                        gameState.dealNumber,
+                        difficultyName(gameState.difficulty),
+                    ),
+                    color = theme.textSecondary,
+                    fontSize = 13.sp,
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Match summary stats
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.25f))
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    SummaryMetric(appString(R.string.time_label), formatElapsedTime(gameState.elapsedSeconds))
+                    SummaryMetric(appString(R.string.moves_label), gameState.moveCount.toString())
+                    SummaryMetric(appString(R.string.score_label), gameState.score.toString())
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // XP Breakdown
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.Black.copy(alpha = 0.28f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = appString(R.string.xp_earned_title),
+                            color = theme.goldAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        XpBreakdownRow(
+                            label = appString(R.string.base_xp_row, difficultyName(award.difficulty)),
+                            value = "+${award.baseXp} XP",
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        XpBreakdownRow(
+                            label = appString(R.string.streak_bonus_row, award.newStreak),
+                            value = formatMultiplier(award.streakMultiplier),
+                            valueColor = theme.goldAccent,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        XpBreakdownRow(
+                            label = appString(R.string.total_xp_row),
+                            value = "+${award.totalXpEarned} XP",
+                            valueColor = theme.goldAccent,
+                            bold = true,
+                        )
+                    }
+                }
+
+                if (award.leveledUp) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = theme.goldAccent.copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, theme.goldAccent),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = theme.goldAccent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = appString(R.string.level_up_banner, award.newLevel),
+                                color = theme.goldAccent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LevelBadge(
+                        level = displayedProgress.level,
+                        tier = displayedProgress.tier,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    XpProgressBar(
+                        progress = displayedProgress,
+                        animatedFraction = barProgress.value,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Button(
+                    onClick = onNextDeal,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = theme.goldAccent,
+                        contentColor = Color(0xFF102216),
+                    ),
+                ) {
+                    Text(
+                        text = appString(R.string.next_deal),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onChangeDifficulty,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    ) {
+                        Text(
+                            text = appString(R.string.change_difficulty),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenStats,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    ) {
+                        Text(
+                            text = appString(R.string.stats),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryMetric(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            text = label,
+            color = Color(0xFFCFE8D7),
+            fontSize = 11.sp,
+        )
+    }
+}
+
+@Composable
+private fun XpBreakdownRow(
+    label: String,
+    value: String,
+    valueColor: Color = Color.White,
+    bold: Boolean = false,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            color = if (bold) Color.White else Color(0xFFCFE8D7),
+            fontSize = if (bold) 14.sp else 13.sp,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        )
+        Text(
+            text = value,
+            color = valueColor,
+            fontSize = if (bold) 15.sp else 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
+@Composable
+fun NoMoreMovesDialog(
+    canUndo: Boolean,
+    onUndo: () -> Unit,
+    onRestart: () -> Unit,
+    onNewGame: () -> Unit,
+) {
+    val theme = LocalSolitaireTheme.current
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = Color(0xFF0E3920),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFCFE8D7),
+        title = {
+            Text(text = appString(R.string.no_more_moves_title), fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Text(text = appString(R.string.no_more_moves_message))
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canUndo) {
+                    TextButton(onClick = onUndo) {
+                        Text(text = appString(R.string.undo), color = theme.goldAccent, fontWeight = FontWeight.Bold)
+                    }
+                }
+                TextButton(onClick = onRestart) {
+                    Text(text = appString(R.string.restart_deal), color = Color.White)
+                }
+                TextButton(onClick = onNewGame) {
+                    Text(text = appString(R.string.new_game), color = theme.fluentBlue, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+    )
+}
+
+@Composable
+fun StreakResetConfirmDialog(
+    currentStreak: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0E3920),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFCFE8D7),
+        title = {
+            Text(text = appString(R.string.streak_reset_title), fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Text(text = appString(R.string.streak_reset_message, currentStreak))
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = appString(R.string.confirm), color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = appString(R.string.cancel), color = Color.White)
+            }
+        },
+    )
+}
+
+@Composable
+fun NewGameDialog(
+    profile: PlayerProfile,
+    hasActiveGame: Boolean,
+    onSelectDifficulty: (Difficulty) -> Unit,
+    onRestartCurrentDeal: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val theme = LocalSolitaireTheme.current
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF0E3920),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+            ) {
+                Text(
+                    text = appString(R.string.new_game_dialog_title),
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = appString(R.string.new_game_dialog_subtitle),
+                    color = theme.textSecondary,
+                    fontSize = 13.sp,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Difficulty.entries.forEach { diff ->
+                    val xp = XpCalculator.calculateXpEarned(diff, profile.globalCurrentStreak + 1)
+                    val accent = diff.accentColor()
+                    Surface(
+                        onClick = { onSelectDifficulty(diff) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.Black.copy(alpha = 0.25f),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    repeat(diff.stars) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = difficultyName(diff),
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Text(
+                                text = appString(R.string.xp_with_streak_label, xp),
+                                color = theme.goldAccent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+
+                if (hasActiveGame) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onRestartCurrentDeal,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    ) {
+                        Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = appString(R.string.restart_deal), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(text = appString(R.string.cancel), color = theme.textSecondary)
+                    }
+                }
+            }
+        }
+    }
+}

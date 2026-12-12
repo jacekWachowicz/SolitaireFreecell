@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle shadow card -->
+    <path
+        android:fillColor="#44000000"
+        android:pathData="M35,26h42a6,6 0 0 1 6,6v48a6,6 0 0 1 -6,6h-42a6,6 0 0 1 -6,-6v-48a6,6 0 0 1 6,-6z" />
+    <!-- White card -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#D5DFD8"
+        android:strokeWidth="1.5"
+        android:pathData="M33,23h42a6,6 0 0 1 6,6v48a6,6 0 0 1 -6,6h-42a6,6 0 0 1 -6,-6v-48a6,6 0 0 1 6,-6z" />
+    <!-- Gold corner accent -->
+    <path
+        android:fillColor="#F5C542"
+        android:pathData="M36,28h5v2h-5z" />
+    <!-- Spade center emblem -->
+    <path
+        android:fillColor="#1A2129"
+        android:pathData="M54,37 C54,37 42,48 42,56 C42,60.5 45.5,63.5 49.5,63.5 C51.4,63.5 52.8,62.6 53.4,61.6 L50.5,69 L57.5,69 L54.6,61.6 C55.2,62.6 56.6,63.5 58.5,63.5 C62.5,63.5 66,60.5 66,56 C66,48 54,37 54,37 Z" />
+</vector>
