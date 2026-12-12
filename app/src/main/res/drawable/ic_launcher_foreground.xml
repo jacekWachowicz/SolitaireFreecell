@@ -4,22 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle shadow card -->
+    <!-- Card strictly inside Android 66dp safe circle (max corner dist ~27.3 < 33) -->
     <path
-        android:fillColor="#44000000"
-        android:pathData="M35,26h42a6,6 0 0 1 6,6v48a6,6 0 0 1 -6,6h-42a6,6 0 0 1 -6,-6v-48a6,6 0 0 1 6,-6z" />
-    <!-- White card -->
+        android:fillColor="#30000000"
+        android:pathData="M43,31.5h24a5,5 0 0 1 5,5v38a5,5 0 0 1 -5,5h-24a5,5 0 0 1 -5,-5v-38a5,5 0 0 1 5,-5z" />
     <path
         android:fillColor="#FFFFFF"
-        android:strokeColor="#D5DFD8"
-        android:strokeWidth="1.5"
-        android:pathData="M33,23h42a6,6 0 0 1 6,6v48a6,6 0 0 1 -6,6h-42a6,6 0 0 1 -6,-6v-48a6,6 0 0 1 6,-6z" />
-    <!-- Gold corner accent -->
-    <path
-        android:fillColor="#F5C542"
-        android:pathData="M36,28h5v2h-5z" />
-    <!-- Spade center emblem -->
+        android:pathData="M42,30h24a5,5 0 0 1 5,5v38a5,5 0 0 1 -5,5h-24a5,5 0 0 1 -5,-5v-38a5,5 0 0 1 5,-5z" />
+    <!-- Clean centered Spade emblem -->
     <path
         android:fillColor="#1A2129"
-        android:pathData="M54,37 C54,37 42,48 42,56 C42,60.5 45.5,63.5 49.5,63.5 C51.4,63.5 52.8,62.6 53.4,61.6 L50.5,69 L57.5,69 L54.6,61.6 C55.2,62.6 56.6,63.5 58.5,63.5 C62.5,63.5 66,60.5 66,56 C66,48 54,37 54,37 Z" />
+        android:pathData="M54,41 C54,41 44,50 44,56.5 C44,60.2 46.8,62.8 50.2,62.8 C51.8,62.8 52.9,62.1 53.4,61.2 L51,67 L57,67 L54.6,61.2 C55.1,62.1 56.2,62.8 57.8,62.8 C61.2,62.8 64,60.2 64,56.5 C64,50 54,41 54,41 Z" />
 </vector>

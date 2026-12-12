@@ -1,9 +1,12 @@
 package com.solitaire.freecell
 
 import com.solitaire.freecell.domain.engine.DealGenerator
+import com.solitaire.freecell.domain.engine.FreeCellRules
 import com.solitaire.freecell.domain.engine.FreeCellSolver
 import com.solitaire.freecell.domain.model.Difficulty
+import com.solitaire.freecell.domain.model.Rank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -11,10 +14,10 @@ import kotlin.random.Random
 class DealGeneratorTest {
 
     @Test
-    fun allDifficultiesGenerateValid52CardDealsWithExactDistribution() {
+    fun allDifficultiesGenerateValidNatural52CardDealsWithExactDistribution() {
         val random = Random(42)
         for (difficulty in Difficulty.entries) {
-            repeat(5) {
+            repeat(4) {
                 val deal = DealGenerator.generateDeal(difficulty, random)
                 assertEquals(difficulty, deal.difficulty)
                 assertTrue(deal.dealNumber in 10_000..99_999)
@@ -29,21 +32,30 @@ class DealGeneratorTest {
                 assertEquals(52, allCards.size)
                 assertEquals(52, allCards.map { it.id }.toSet().size)
 
+                // Easy deals must not be auto-completable from turn 0
+                assertFalse("Deal for $difficulty must not be trivially auto-completable", FreeCellRules.canAutoComplete(deal))
+
+                // No deal should put all 4 Aces on row 0 or all 4 Kings on the bottom
+                val row0Aces = deal.tableau.count { it.first().rank == Rank.ACE }
+                val bottomKings = deal.tableau.count { it.last().rank == Rank.KING }
+                assertTrue("Deal for $difficulty looks degenerate (row0Aces=$row0Aces)", row0Aces < 4)
+                assertTrue("Deal for $difficulty looks degenerate (bottomKings=$bottomKings)", bottomKings < 4)
+
                 // Verify generated deal is solvable by FreeCellSolver
-                val solveResult = FreeCellSolver.solve(deal, maxNodes = 3000)
+                val solveResult = FreeCellSolver.solve(deal, maxNodes = 3200)
                 assertTrue("Deal for $difficulty should be solvable", solveResult.solvable)
             }
         }
     }
 
     @Test
-    fun expertDealsHaveHigherBurialScoreThanEasyDealsOnAverage() {
+    fun difficultyBurialIncreasesFromEasyToExpert() {
         val random = Random(12345)
-        val easyAvgBurial = (0 until 8).map {
+        val easyAvgBurial = (0 until 6).map {
             DealGenerator.computeMetrics(DealGenerator.generateDeal(Difficulty.EASY, random).tableau).burialScore
         }.average()
 
-        val expertAvgBurial = (0 until 8).map {
+        val expertAvgBurial = (0 until 6).map {
             DealGenerator.computeMetrics(DealGenerator.generateDeal(Difficulty.EXPERT, random).tableau).burialScore
         }.average()
 

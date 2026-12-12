@@ -58,6 +58,8 @@
     <string name="restart_deal">Powtórz rozdanie</string>
     <string name="change_difficulty">Zmień trudność</string>
     <string name="next_deal">Następna gra</string>
+    <string name="main_menu">Ekran główny</string>
+    <string name="hint_penalty_badge">+2:00</string>
 
     <!-- Dialogs -->
     <string name="victory_title">Zwycięstwo!</string>
@@ -101,8 +103,8 @@
     <string name="settings_gameplay">Rozgrywka</string>
     <string name="settings_auto_safe_move">Automatyczne odkładanie bezpiecznych kart</string>
     <string name="settings_auto_safe_move_desc">Automatycznie przenoś karty na stosy końcowe, gdy nie blokują już kart przeciwnego koloru</string>
-    <string name="settings_single_tap_move">Inteligentny ruch jednym dotknięciem</string>
-    <string name="settings_single_tap_move_desc">Pojedyncze dotknięcie karty przenosi ją w najlepsze dozwolone miejsce</string>
+    <string name="settings_double_tap_move">Inteligentny ruch (2 dotknięcia)</string>
+    <string name="settings_double_tap_move_desc">Pierwsze dotknięcie zaznacza karty, drugie przenosi w najlepsze dozwolone miejsce</string>
     <string name="settings_show_timer_score">Pokazuj czas i wynik</string>
     <string name="settings_auto_complete_button">Przycisk Auto-dokończ</string>
     <string name="settings_auto_complete_button_desc">Pokazuj przycisk automatycznego kończenia ułożonej planszy</string>
@@ -117,6 +119,9 @@
     <string name="settings_dynamic_color">Kolory dynamiczne (Material You)</string>
     <string name="settings_dynamic_color_desc">Dopasuj kolory aplikacji do tapety telefonu</string>
     <string name="settings_table_theme">Motyw stołu</string>
-    <string name="theme_classic_green">Klasyczny Szmaragd</string>
     <string name="theme_material_you">Material You</string>
+    <string name="theme_classic_emerald">Klasyczny Szmaragd</string>
+    <string name="theme_midnight_ocean">Nocny Ocean</string>
+    <string name="theme_warm_sand">Ciepły Piasek</string>
+    <string name="theme_amoled_minimal">AMOLED Minimal</string>
 </resources>

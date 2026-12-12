@@ -14,7 +14,7 @@ enum class ThemeMode {
 data class AppSettings(
     val language: AppLanguage = AppLanguage.POLISH,
     val autoSafeMove: Boolean = false,
-    val singleTapMove: Boolean = false,
+    val doubleTapSmartMove: Boolean = true,
     val showAutoCompleteButton: Boolean = false,
     val showTimerAndScore: Boolean = true,
     val zenMode: Boolean = false,

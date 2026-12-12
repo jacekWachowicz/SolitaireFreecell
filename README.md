@@ -1,24 +1,25 @@
 # FreeCell Solitaire (Android)
 
-Klasyczna gra karciana **FreeCell** na system Android, zaprojektowana w nowoczesnym stylu **Material You (Material 3)** z pełnym systemem progresji XP i poziomów inspirowanym Microsoft Solitaire. Aplikacja została napisana natywnie w **Kotlin + Jetpack Compose**.
+Klasyczna gra karciana **FreeCell** na system Android, zaprojektowana w nowoczesnym stylu **Material You (Material 3)** z systemem motywów, płynnymi animacjami kart oraz progresją XP i poziomów inspirowaną Microsoft Solitaire.
 
 ## Najważniejsze funkcje
 
 - **Pełne zasady FreeCell**:
   - 4 wolne pola (*Free Cells*), 4 stosy końcowe (*Foundations*), 8 kolumn roboczych (*Tableau*, układ `7-7-7-7-6-6-6-6`).
-  - Pełna obsługa *supermove* (przenoszenie uporządkowanych sekwencji kart w oparciu o dokładny wzór `(1 + wolnePola) * 2^(wolneKolumny)` z korektą przy przenoszeniu do pustej kolumny).
-  - Płynne przeciąganie kart palcem (**drag & drop**) oraz przenoszenie dwoma dotknięciami (zaznacz → wskaż cel). Opcjonalne wspomagacze (*auto-odkładanie bezpiecznych kart*, *ruch jednym dotknięciem*, *przycisk Auto-dokończ*) są domyślnie wyłączone i można je włączyć w ustawieniach.
-  - Podpowiedzi (*Hint*), cofanie ruchów (*Undo*), powtarzanie bieżącego rozdania (*Restart Deal*), wykrywanie braku ruchów oraz automatyczny zapis partii w trakcie gry.
-- **Nowoczesny design Material You + Tryb Zen**:
-  - Obsługa **kolorów dynamicznych Material You** (Android 12+) dopasowujących paletę do tapety telefonu oraz wybór motywu (**Systemowy / Jasny / Ciemny**).
-  - **Tryb Zen** na ekranie gry — jednym przyciskiem ukrywa cały HUD (czas, wynik, ruchy, menu i dolny pasek), zostawiając wyłącznie czysty stół z kartami.
-- **4 poziomy trudności z weryfikacją rozwiązywalności**:
-  - **Łatwy** (`50 baz. XP`), **Średni** (`100 baz. XP`), **Trudny** (`175 baz. XP`), **Ekspert** (`300 baz. XP`) — każdy układ weryfikowany przez wbudowany solver przed rozpoczęciem partii.
-- **System XP, serii wygranych i poziomów**:
-  - Wygrane pod rząd zwiększają mnożnik XP: `1.0x` (1 wygrana), `1.25x` (2), `1.5x` (3), `1.75x` (4), `2.0x` (5), a następnie `+0.1x` za każdą kolejną wygraną aż do maksymalnie `3.0x`.
-  - Próg kolejnego poziomu: `100 + (poziom - 1) * 50` XP oraz rangi gracza (*Początkujący* → *Legenda*).
-- **Statystyki oraz interfejs PL / EN**:
-  - Szczegółowe statystyki ogólne i per poziom trudności, adaptacyjny układ pionowy/poziomy oraz natychmiastowe przełączanie języka (Polski / English / Systemowy).
+  - Pełna obsługa *supermove* z dokładnym wzorem `(1 + wolnePola) * 2^(wolneKolumny)` i korektą przy przenoszeniu do pustej kolumny.
+  - Płynne przeciąganie kart palcem (**drag & drop**) z animowanym podniesieniem, gładkim lądowaniem i powrotem na miejsce przy nieprawidłowym ruchu.
+  - Inteligentne zaznaczanie dotknięciem: pierwsze dotknięcie podświetla na niebiesko karty możliwe do przeniesienia (automatycznie przycinając sekwencję do aktualnego limitu *supermove*), drugie dotknięcie na zaznaczenie wykonuje płynny, animowany ruch w najlepsze dozwolone miejsce.
+  - Opcjonalne wspomagacze (*auto-odkładanie bezpiecznych kart*, *przycisk Auto-dokończ*) są domyślnie wyłączone i można je włączyć w ustawieniach.
+  - Podpowiedzi (*Hint*, koszt: `+2:00` do czasu gry), cofanie ruchów (*Undo*), powtarzanie bieżącego rozdania, wykrywanie braku ruchów oraz automatyczny zapis partii.
+- **Motywy + Material You + Tryb Zen**:
+  - 5 motywów kolorystycznych dopasowujących stół, karty i cały interfejs UI: **Material You** (dynamiczne kolory z tapety na Android 12+), **Klasyczny Szmaragd**, **Nocny Ocean**, **Ciepły Piasek** oraz **AMOLED Minimal**, każdy w trybie Systemowym, Jasnym i Ciemnym.
+  - **Tryb Zen** na ekranie gry — ukrywa cały HUD (czas, wynik, ruchy, menu i dolny pasek), zostawiając wyłącznie czysty stół z kartami.
+- **4 naturalne poziomy trudności z weryfikacją rozwiązywalności**:
+  - **Łatwy** (`50 baz. XP`), **Średni** (`100 baz. XP`), **Trudny** (`175 baz. XP`), **Ekspert** (`300 baz. XP`) — losowane z naturalnych tasowań i klasyfikowane pod kątem metryk oraz głębokości przeszukiwania wbudowanego solvera.
+- **System XP, serii wygranych, poziomów i celebracji**:
+  - Wygrane pod rząd zwiększają mnożnik XP: `1.0x`, `1.25x`, `1.5x`, `1.75x`, `2.0x`, a następnie `+0.1x` aż do `3.0x`.
+  - Animowana kaskada odbijających się kart, konfetti oraz fajerwerki po wygranej partii.
+- **Statystyki oraz interfejs PL / EN**.
 
 ## Wymagania i budowanie
 

@@ -396,6 +396,70 @@ object FreeCellRules {
         return false
     }
 
+    fun hasAnyLegalTarget(
+        state: GameState,
+        from: CardLocation,
+        cardIndex: Int? = null,
+    ): Boolean {
+        for (fcIdx in state.freeCells.indices) {
+            if (canMove(state, from, cardIndex, CardLocation.FreeCell(fcIdx))) return true
+        }
+        for (fIdx in state.foundations.indices) {
+            if (canMove(state, from, cardIndex, CardLocation.Foundation(fIdx))) return true
+        }
+        for (colIdx in state.tableau.indices) {
+            if (canMove(state, from, cardIndex, CardLocation.Tableau(colIdx))) return true
+        }
+        return false
+    }
+
+    /**
+     * Resolves what cards should be highlighted when the user taps [location] at [cardIndex].
+     * - For Tableau sequences (e.g. 6->5->4), highlights the tapped tail if movable; if supermove
+     *   capacity is smaller than the tapped tail, clamps to the largest movable movable sub-tail
+     *   that has at least one legal target.
+     * - Returns null if no card in the tapped tail can legally move anywhere.
+     */
+    fun resolveTapSelection(
+        state: GameState,
+        location: CardLocation,
+        cardIndex: Int? = null,
+    ): Pair<Int?, List<Card>>? {
+        if (location !is CardLocation.Tableau) {
+            val cards = getCardsForMove(state, location, null) ?: return null
+            return if (hasAnyLegalTarget(state, location, null)) null to cards else null
+        }
+
+        if (location.column !in state.tableau.indices) return null
+        val colCards = state.tableau[location.column]
+        if (colCards.isEmpty()) return null
+
+        val tappedIdx = cardIndex ?: colCards.lastIndex
+        if (tappedIdx !in colCards.indices) return null
+
+        var maxSeqStart = colCards.lastIndex
+        while (maxSeqStart > 0 && colCards[maxSeqStart].canStackOnTableau(colCards[maxSeqStart - 1])) {
+            maxSeqStart--
+        }
+        if (tappedIdx < maxSeqStart) return null
+
+        val desiredLen = colCards.size - tappedIdx
+        val maxNonEmpty = maxMovableCards(
+            emptyFreeCells = state.emptyFreeCellCount,
+            emptyTableauColumns = state.emptyTableauCount,
+            movingToEmptyTableau = false,
+        )
+        val startLen = minOf(desiredLen, maxNonEmpty)
+
+        for (len in startLen downTo 1) {
+            val candidateStart = colCards.size - len
+            if (hasAnyLegalTarget(state, location, candidateStart)) {
+                return candidateStart to colCards.subList(candidateStart, colCards.size).toList()
+            }
+        }
+        return null
+    }
+
     fun restartDeal(state: GameState): GameState =
         state.copy(
             freeCells = List(GameState.FREE_CELL_COUNT) { null },

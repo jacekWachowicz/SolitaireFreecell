@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
@@ -69,6 +70,7 @@ fun VictoryDialog(
     onNextDeal: () -> Unit,
     onChangeDifficulty: () -> Unit,
     onOpenStats: () -> Unit,
+    onNavigateHome: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val palette = LocalSolitaireCardPalette.current
@@ -279,6 +281,26 @@ fun VictoryDialog(
                             maxLines = 1,
                         )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                TextButton(
+                    onClick = onNavigateHome,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Home,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = appString(R.string.main_menu),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }

@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
             ProvideAppLocale(language = uiState.settings.language) {
                 FreeCellSolitaireTheme(
+                    themeId = uiState.settings.selectedThemeId,
                     themeMode = uiState.settings.themeMode,
                     useDynamicColor = uiState.settings.useDynamicColor,
                 ) {
@@ -148,11 +149,12 @@ class MainActivity : ComponentActivity() {
                         SettingsDialog(
                             settings = uiState.settings,
                             onLanguageSelected = viewModel::updateLanguage,
+                            onThemeSelected = viewModel::updateSelectedTheme,
                             onThemeModeSelected = viewModel::updateThemeMode,
                             onDynamicColorChanged = viewModel::updateUseDynamicColor,
                             onZenModeChanged = viewModel::setZenMode,
                             onAutoSafeMoveChanged = viewModel::updateAutoSafeMove,
-                            onSingleTapMoveChanged = viewModel::updateSingleTapMove,
+                            onDoubleTapSmartMoveChanged = viewModel::updateDoubleTapSmartMove,
                             onShowAutoCompleteButtonChanged = viewModel::updateShowAutoCompleteButton,
                             onShowTimerAndScoreChanged = viewModel::updateShowTimerAndScore,
                             onDismiss = viewModel::closeSettings,

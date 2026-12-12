@@ -5,6 +5,7 @@ import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.GameState
 import com.solitaire.freecell.domain.model.Rank
 import com.solitaire.freecell.domain.model.Suit
+import kotlin.math.abs
 import kotlin.random.Random
 
 data class DealMetrics(
@@ -72,22 +73,31 @@ object DealGenerator {
         initialTableau = tableau.map { it.toList() },
     )
 
+    private fun exposedAcesCount(tableau: List<List<Card>>): Int =
+        tableau.count { col -> col.lastOrNull()?.rank == Rank.ACE }
+
     private fun generateEasyTableau(random: Random): List<List<Card>> {
         var bestCandidate: List<List<Card>>? = null
-        var bestScore = Int.MAX_VALUE
+        var bestDistance = Int.MAX_VALUE
 
-        repeat(15) {
-            val tableau = buildBiasedTableau(lowCardsToBottom = true, random = random)
+        repeat(45) {
+            val deck = Card.fullDeck().shuffled(random)
+            val tableau = dealDeckIntoTableau(deck)
             val state = createGameState(1, Difficulty.EASY, tableau)
-            val solveResult = FreeCellSolver.solve(state, maxNodes = 350)
+            if (FreeCellRules.canAutoComplete(state) || exposedAcesCount(tableau) >= 3) {
+                return@repeat
+            }
+
+            val solveResult = FreeCellSolver.solve(state, maxNodes = 400)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                if (solveResult.nodesExpanded <= 180 && metrics.burialScore <= 55) {
+                if (metrics.burialScore in 38..68 && solveResult.nodesExpanded in 8..90) {
                     return tableau
                 }
-                val score = metrics.burialScore + solveResult.nodesExpanded
-                if (score < bestScore) {
-                    bestScore = score
+                val distance = abs(metrics.burialScore - 52) +
+                    if (solveResult.nodesExpanded < 6) 40 else 0
+                if (distance < bestDistance) {
+                    bestDistance = distance
                     bestCandidate = tableau
                 }
             }
@@ -99,17 +109,19 @@ object DealGenerator {
         var bestCandidate: List<List<Card>>? = null
         var bestDistance = Int.MAX_VALUE
 
-        repeat(18) {
+        repeat(25) {
             val deck = Card.fullDeck().shuffled(random)
             val tableau = dealDeckIntoTableau(deck)
             val state = createGameState(1, Difficulty.MEDIUM, tableau)
+            if (FreeCellRules.canAutoComplete(state)) return@repeat
+
             val solveResult = FreeCellSolver.solve(state, maxNodes = 1800)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                if (metrics.burialScore in 50..120) {
+                if (metrics.burialScore in 70..100 && solveResult.nodesExpanded in 25..400) {
                     return tableau
                 }
-                val dist = kotlin.math.abs(metrics.burialScore - 85)
+                val dist = abs(metrics.burialScore - 85)
                 if (dist < bestDistance) {
                     bestDistance = dist
                     bestCandidate = tableau
@@ -121,25 +133,25 @@ object DealGenerator {
 
     private fun generateHardTableau(random: Random): List<List<Card>> {
         var bestCandidate: List<List<Card>>? = null
-        var bestHardness = -1
+        var bestDistance = Int.MAX_VALUE
 
-        repeat(24) {
-            val deck = if (it % 2 == 0) {
-                buildBiasedDeck(lowCardsToTop = true, biasStrength = 0.65, random = random)
-            } else {
-                Card.fullDeck().shuffled(random)
-            }
+        repeat(30) {
+            val deck = Card.fullDeck().shuffled(random)
             val tableau = dealDeckIntoTableau(deck)
             val state = createGameState(1, Difficulty.HARD, tableau)
-            val solveResult = FreeCellSolver.solve(state, maxNodes = 2200)
+            if (FreeCellRules.canAutoComplete(state)) return@repeat
+
+            val solveResult = FreeCellSolver.solve(state, maxNodes = 2400)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                val hardness = metrics.burialScore + metrics.inversions * 2 + solveResult.nodesExpanded / 5
-                if (metrics.burialScore >= 90 && solveResult.nodesExpanded >= 25) {
+                if ((metrics.burialScore in 95..125 && solveResult.nodesExpanded >= 60) ||
+                    solveResult.nodesExpanded >= 140
+                ) {
                     return tableau
                 }
-                if (hardness > bestHardness) {
-                    bestHardness = hardness
+                val dist = abs(metrics.burialScore - 110) - (solveResult.nodesExpanded / 10).coerceAtMost(35)
+                if (dist < bestDistance) {
+                    bestDistance = dist
                     bestCandidate = tableau
                 }
             }
@@ -151,17 +163,19 @@ object DealGenerator {
         var bestCandidate: List<List<Card>>? = null
         var bestHardness = -1
 
-        repeat(30) {
-            val deck = buildBiasedDeck(lowCardsToTop = true, biasStrength = 0.85, random = random)
+        repeat(50) {
+            val deck = Card.fullDeck().shuffled(random)
             val tableau = dealDeckIntoTableau(deck)
             val state = createGameState(1, Difficulty.EXPERT, tableau)
-            val solveResult = FreeCellSolver.solve(state, maxNodes = 2500)
+            if (FreeCellRules.canAutoComplete(state)) return@repeat
+
+            val solveResult = FreeCellSolver.solve(state, maxNodes = 3000)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                val hardness = metrics.burialScore * 2 + metrics.inversions * 3 + solveResult.nodesExpanded / 3
-                if (metrics.burialScore >= 120 && metrics.inversions >= 48) {
+                if (metrics.burialScore >= 105 && solveResult.nodesExpanded >= 200) {
                     return tableau
                 }
+                val hardness = solveResult.nodesExpanded * 2 + metrics.burialScore * 2 + metrics.inversions
                 if (hardness > bestHardness) {
                     bestHardness = hardness
                     bestCandidate = tableau
@@ -169,44 +183,6 @@ object DealGenerator {
             }
         }
         return bestCandidate ?: fallbackSolvableTableau(Difficulty.EXPERT, random)
-    }
-
-    /**
-     * Builds a 52-card tableau biasing low cards (A..4) toward exposed bottom rows
-     * and high cards (J..K) toward top rows for smooth, accessible Easy deals.
-     */
-    private fun buildBiasedTableau(
-        lowCardsToBottom: Boolean,
-        random: Random,
-    ): List<List<Card>> {
-        val deck = buildBiasedDeck(lowCardsToTop = !lowCardsToBottom, biasStrength = 0.80, random = random)
-        return dealDeckIntoTableau(deck)
-    }
-
-    private fun buildBiasedDeck(
-        lowCardsToTop: Boolean,
-        biasStrength: Double,
-        random: Random,
-    ): List<Card> {
-        val deck = Card.fullDeck().shuffled(random)
-        val sorted = if (lowCardsToTop) {
-            deck.sortedBy { it.rank.value }
-        } else {
-            deck.sortedByDescending { it.rank.value }
-        }
-
-        // Row-major dealing deals index 0..7 to row 0 (deepest/top), 44..51 to bottom (exposed).
-        // Partially perturb sorted order to preserve natural randomness while keeping difficulty bias.
-        val result = sorted.toMutableList()
-        val swaps = ((1.0 - biasStrength) * 80).toInt().coerceAtLeast(8)
-        repeat(swaps) {
-            val a = random.nextInt(result.size)
-            val b = (a + random.nextInt(-10, 11)).coerceIn(0, result.lastIndex)
-            val tmp = result[a]
-            result[a] = result[b]
-            result[b] = tmp
-        }
-        return result
     }
 
     fun dealDeckIntoTableau(deck: List<Card>): List<List<Card>> {
@@ -219,19 +195,21 @@ object DealGenerator {
     }
 
     /**
-     * Generates a guaranteed-solvable fallback deal using a known solvable base deal
+     * Generates a guaranteed-solvable fallback deal using a natural Microsoft FreeCell deal
      * combined with a color-preserving/swapping suit isomorphism and valid column permutation
-     * so every fallback deal remains 100% mathematically solvable and visually distinct.
+     * so every fallback deal remains 100% mathematically solvable and naturally varied.
      */
     private fun fallbackSolvableTableau(
         difficulty: Difficulty,
         random: Random,
     ): List<List<Card>> {
-        val base = when (difficulty) {
-            Difficulty.EASY -> easySeedTableau()
-            Difficulty.MEDIUM -> msDeal1Tableau()
-            Difficulty.HARD, Difficulty.EXPERT -> expertSeedTableau()
+        val seed = when (difficulty) {
+            Difficulty.EASY -> listOf(11, 14, 23, 35).random(random)
+            Difficulty.MEDIUM -> listOf(1, 2, 7, 19).random(random)
+            Difficulty.HARD -> listOf(617, 169, 178).random(random)
+            Difficulty.EXPERT -> listOf(1941, 10692, 617, 169).random(random)
         }
+        val base = dealDeckIntoTableau(microsoftDealDeck(seed))
 
         val swapRedBlack = random.nextBoolean()
         val swapBlacks = random.nextBoolean()
@@ -267,28 +245,6 @@ object DealGenerator {
         val leftCols = isomorphic.subList(0, 4).shuffled(random)
         val rightCols = isomorphic.subList(4, 8).shuffled(random)
         return leftCols + rightCols
-    }
-
-    private fun easySeedTableau(): List<List<Card>> {
-        // Descending ranks per suit distributed cleanly into [7,7,7,7,6,6,6,6]
-        val ordered = Rank.entries.sortedByDescending { it.value }.flatMap { rank ->
-            Suit.entries.map { suit -> Card(suit, rank) }
-        }
-        return dealDeckIntoTableau(ordered)
-    }
-
-    /**
-     * Microsoft FreeCell Deal #1 (famous verified solvable classic deal).
-     */
-    private fun msDeal1Tableau(): List<List<Card>> {
-        val msDeck = microsoftDealDeck(seed = 1)
-        return dealDeckIntoTableau(msDeck)
-    }
-
-    private fun expertSeedTableau(): List<List<Card>> {
-        // Microsoft FreeCell Deal #617 (verified solvable classic challenging deal)
-        val msDeck = microsoftDealDeck(seed = 617)
-        return dealDeckIntoTableau(msDeck)
     }
 
     /**

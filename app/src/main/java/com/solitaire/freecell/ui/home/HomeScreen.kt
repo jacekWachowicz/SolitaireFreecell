@@ -51,6 +51,7 @@ import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.i18n.appString
+import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 
 @Composable
 fun difficultyName(difficulty: Difficulty): String = when (difficulty) {
@@ -87,13 +88,14 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val palette = LocalSolitaireCardPalette.current
     val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
     val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(palette.tableBrush())
             .safeDrawingPadding(),
     ) {
         BoxWithConstraints(

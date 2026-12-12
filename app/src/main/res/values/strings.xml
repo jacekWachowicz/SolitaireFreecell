@@ -58,6 +58,8 @@
     <string name="restart_deal">Restart Deal</string>
     <string name="change_difficulty">Change Difficulty</string>
     <string name="next_deal">Next Deal</string>
+    <string name="main_menu">Main Menu</string>
+    <string name="hint_penalty_badge">+2:00</string>
 
     <!-- Dialogs -->
     <string name="victory_title">Victory!</string>
@@ -101,8 +103,8 @@
     <string name="settings_gameplay">Gameplay</string>
     <string name="settings_auto_safe_move">Auto-move safe cards</string>
     <string name="settings_auto_safe_move_desc">Automatically send cards to foundations when no lower opposite-color cards remain</string>
-    <string name="settings_single_tap_move">Single-tap smart move</string>
-    <string name="settings_single_tap_move_desc">Tap a card once to move it to the best legal destination</string>
+    <string name="settings_double_tap_move">Double-tap smart move</string>
+    <string name="settings_double_tap_move_desc">Tap once to select cards, tap again on selection to move automatically</string>
     <string name="settings_show_timer_score">Show timer &amp; score</string>
     <string name="settings_auto_complete_button">Auto-Complete button</string>
     <string name="settings_auto_complete_button_desc">Show button to finish solved boards automatically</string>
@@ -117,6 +119,9 @@
     <string name="settings_dynamic_color">Dynamic colors (Material You)</string>
     <string name="settings_dynamic_color_desc">Match colors to your wallpaper</string>
     <string name="settings_table_theme">Table theme</string>
-    <string name="theme_classic_green">Classic Emerald</string>
     <string name="theme_material_you">Material You</string>
+    <string name="theme_classic_emerald">Classic Emerald</string>
+    <string name="theme_midnight_ocean">Midnight Ocean</string>
+    <string name="theme_warm_sand">Warm Sand</string>
+    <string name="theme_amoled_minimal">AMOLED Minimal</string>
 </resources>

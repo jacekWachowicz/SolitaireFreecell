@@ -43,6 +43,16 @@ data class SelectedCards(
     val cards: List<Card>,
 )
 
+data class MoveAnimationEvent(
+    val id: Long,
+    val from: CardLocation,
+    val to: CardLocation,
+    val cards: List<Card>,
+    val fromCardIndex: Int?,
+    val destStartIndex: Int,
+    val isFastCascade: Boolean = false,
+)
+
 data class MainUiState(
     val currentScreen: AppScreen = AppScreen.HOME,
     val profile: PlayerProfile = PlayerProfile(),
@@ -62,6 +72,8 @@ data class MainUiState(
     val showNewGameDialog: Boolean = false,
     val showSettingsDialog: Boolean = false,
     val pendingStreakResetWarning: Boolean = false,
+    val lastMoveAnimation: MoveAnimationEvent? = null,
+    val hintPenaltyPulseId: Long = 0L,
 )
 
 class GameViewModel(
@@ -77,6 +89,7 @@ class GameViewModel(
     private var hintClearJob: Job? = null
     private var pendingAbandonAction: (() -> Unit)? = null
     private var isForeground: Boolean = true
+    private var animationCounter: Long = 0L
 
     init {
         observeStorage()
@@ -148,6 +161,9 @@ class GameViewModel(
                 selected = null,
                 activeHint = null,
                 showNewGameDialog = false,
+                victoryAward = null,
+                noMoreMoves = false,
+                lastMoveAnimation = null,
             )
         }
     }
@@ -198,9 +214,15 @@ class GameViewModel(
         }
     }
 
-    fun updateSingleTapMove(enabled: Boolean) {
+    fun updateDoubleTapSmartMove(enabled: Boolean) {
         viewModelScope.launch {
-            storage.updateSettings { it.copy(singleTapMove = enabled) }
+            storage.updateSettings { it.copy(doubleTapSmartMove = enabled) }
+        }
+    }
+
+    fun updateSelectedTheme(themeId: String) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(selectedThemeId = themeId) }
         }
     }
 
@@ -425,49 +447,44 @@ class GameViewModel(
 
         val selected = current.selected
         if (selected != null) {
-            if (selected.from == location && selected.cardIndex == cardIndex) {
+            val tappedInsideSelection = selected.from == location && (
+                location !is CardLocation.Tableau ||
+                    (cardIndex ?: Int.MAX_VALUE) >= (selected.cardIndex ?: 0)
+                )
+            if (tappedInsideSelection) {
+                if (current.settings.doubleTapSmartMove) {
+                    val smartTarget = FreeCellRules.findSmartMoveTarget(game, selected.from, selected.cardIndex)
+                    if (smartTarget != null) {
+                        commitPlayerMove(selected.from, selected.cardIndex, smartTarget, emitAnimation = true)
+                        return
+                    }
+                }
                 _uiState.update { it.copy(selected = null) }
                 return
             }
 
             // Try moving currently selected cards onto tapped destination
             if (FreeCellRules.canMove(game, selected.from, selected.cardIndex, location)) {
-                commitPlayerMove(selected.from, selected.cardIndex, location)
+                commitPlayerMove(selected.from, selected.cardIndex, location, emitAnimation = true)
                 return
             }
         }
 
-        // Otherwise, inspect tapped card(s) as a source
-        val movableCards = FreeCellRules.getCardsForMove(game, location, cardIndex)
-        if (movableCards == null) {
+        // First tap: highlight the movable card(s) in blue if they have at least one legal target
+        val resolved = FreeCellRules.resolveTapSelection(game, location, cardIndex)
+        if (resolved == null) {
             _uiState.update { it.copy(selected = null) }
             return
         }
 
-        // Ensure Tableau sequence fits capacity for non-empty target (or empty target if <= max)
-        if (location is CardLocation.Tableau) {
-            val maxCapacity = FreeCellRules.maxMovableCards(
-                emptyFreeCells = game.emptyFreeCellCount,
-                emptyTableauColumns = game.emptyTableauCount,
-                movingToEmptyTableau = false,
-            )
-            if (movableCards.size > maxCapacity) {
-                soundManager.playInvalid()
-                _uiState.update { it.copy(selected = null) }
-                return
-            }
-        }
-
-        if (current.settings.singleTapMove && selected == null) {
-            val smartTarget = FreeCellRules.findSmartMoveTarget(game, location, cardIndex)
-            if (smartTarget != null) {
-                commitPlayerMove(location, cardIndex, smartTarget)
-                return
-            }
-        }
-
         _uiState.update {
-            it.copy(selected = SelectedCards(from = location, cardIndex = cardIndex, cards = movableCards))
+            it.copy(
+                selected = SelectedCards(
+                    from = location,
+                    cardIndex = resolved.first,
+                    cards = resolved.second,
+                ),
+            )
         }
     }
 
@@ -479,7 +496,7 @@ class GameViewModel(
         clearHint()
         val selected = current.selected ?: return
         if (FreeCellRules.canMove(game, selected.from, selected.cardIndex, target)) {
-            commitPlayerMove(selected.from, selected.cardIndex, target)
+            commitPlayerMove(selected.from, selected.cardIndex, target, emitAnimation = true)
         } else {
             soundManager.playInvalid()
             _uiState.update { it.copy(selected = null) }
@@ -497,7 +514,7 @@ class GameViewModel(
 
         clearHint()
         if (FreeCellRules.canMove(game, from, cardIndex, to)) {
-            commitPlayerMove(from, cardIndex, to)
+            commitPlayerMove(from, cardIndex, to, emitAnimation = false)
             return true
         }
         soundManager.playInvalid()
@@ -505,15 +522,24 @@ class GameViewModel(
         return false
     }
 
+    private fun destinationStartIndex(state: GameState, to: CardLocation): Int = when (to) {
+        is CardLocation.FreeCell -> 0
+        is CardLocation.Foundation -> state.foundations[to.index].size
+        is CardLocation.Tableau -> state.tableau[to.column].size
+    }
+
     private fun commitPlayerMove(
         from: CardLocation,
         cardIndex: Int?,
         to: CardLocation,
+        emitAnimation: Boolean,
     ) {
         val current = _uiState.value
         val prevGame = current.gameState ?: return
+        val destStartIdx = destinationStartIndex(prevGame, to)
         val applied = FreeCellRules.applyMove(prevGame, from, cardIndex, to, isAutoMove = false) ?: return
         val nextGame = applied.first
+        val move = applied.second
 
         if (to is CardLocation.Foundation) {
             soundManager.playFoundation()
@@ -524,6 +550,20 @@ class GameViewModel(
         val updatedUndoStack = (current.undoStack + prevGame)
             .takeLast(SavedGameSession.MAX_SAVED_UNDO_HISTORY)
 
+        val animationEvent = if (emitAnimation) {
+            MoveAnimationEvent(
+                id = ++animationCounter,
+                from = from,
+                to = to,
+                cards = move.cards,
+                fromCardIndex = cardIndex,
+                destStartIndex = destStartIdx,
+                isFastCascade = false,
+            )
+        } else {
+            null
+        }
+
         _uiState.update {
             it.copy(
                 gameState = nextGame,
@@ -532,6 +572,7 @@ class GameViewModel(
                 activeHint = null,
                 noMoreMoves = false,
                 canAutoComplete = FreeCellRules.canAutoComplete(nextGame),
+                lastMoveAnimation = animationEvent ?: it.lastMoveAnimation,
             )
         }
 
@@ -553,12 +594,13 @@ class GameViewModel(
         autoMoveJob?.cancel()
         autoMoveJob = viewModelScope.launch {
             while (true) {
-                delay(95L)
+                delay(120L)
                 val s = _uiState.value
                 val game = s.gameState ?: break
                 if (game.isWon || s.isAutoCompleting) break
 
                 val safeMove = FreeCellRules.findSafeAutoFoundationMove(game) ?: break
+                val destStartIdx = destinationStartIndex(game, safeMove.to)
                 val applied = FreeCellRules.applyMove(
                     state = game,
                     from = safeMove.from,
@@ -570,10 +612,21 @@ class GameViewModel(
                 val nextGame = applied.first
                 soundManager.playFoundation()
 
+                val animEvent = MoveAnimationEvent(
+                    id = ++animationCounter,
+                    from = safeMove.from,
+                    to = safeMove.to,
+                    cards = safeMove.cards,
+                    fromCardIndex = (safeMove.from as? CardLocation.Tableau)?.let { game.tableau[it.column].lastIndex },
+                    destStartIndex = destStartIdx,
+                    isFastCascade = true,
+                )
+
                 _uiState.update {
                     it.copy(
                         gameState = nextGame,
                         canAutoComplete = FreeCellRules.canAutoComplete(nextGame),
+                        lastMoveAnimation = animEvent,
                     )
                 }
 
@@ -601,13 +654,14 @@ class GameViewModel(
 
         autoMoveJob = viewModelScope.launch {
             while (true) {
-                delay(65L)
+                delay(85L)
                 val latest = _uiState.value.gameState ?: break
                 if (latest.isWon) {
                     handleVictory(latest)
                     break
                 }
                 val nextMove = FreeCellRules.findNextAutoCompleteMove(latest) ?: break
+                val destStartIdx = destinationStartIndex(latest, nextMove.to)
                 val applied = FreeCellRules.applyMove(
                     state = latest,
                     from = nextMove.from,
@@ -618,7 +672,21 @@ class GameViewModel(
 
                 val nextGame = applied.first
                 soundManager.playFoundation()
-                _uiState.update { it.copy(gameState = nextGame) }
+                val animEvent = MoveAnimationEvent(
+                    id = ++animationCounter,
+                    from = nextMove.from,
+                    to = nextMove.to,
+                    cards = nextMove.cards,
+                    fromCardIndex = (nextMove.from as? CardLocation.Tableau)?.let { latest.tableau[it.column].lastIndex },
+                    destStartIndex = destStartIdx,
+                    isFastCascade = true,
+                )
+                _uiState.update {
+                    it.copy(
+                        gameState = nextGame,
+                        lastMoveAnimation = animEvent,
+                    )
+                }
 
                 if (nextGame.isWon) {
                     handleVictory(nextGame)
@@ -660,7 +728,7 @@ class GameViewModel(
     fun requestHint() {
         val current = _uiState.value
         val game = current.gameState ?: return
-        if (current.isAutoCompleting || game.isWon) return
+        if (current.isAutoCompleting || game.isWon || current.activeHint != null) return
 
         val hint = HintEngine.findBestHint(game)
         if (hint == null) {
@@ -668,8 +736,17 @@ class GameViewModel(
             return
         }
 
+        val penalizedGame = game.copy(elapsedSeconds = game.elapsedSeconds + HINT_TIME_PENALTY_SECONDS)
         hintClearJob?.cancel()
-        _uiState.update { it.copy(activeHint = hint, selected = null) }
+        _uiState.update {
+            it.copy(
+                gameState = penalizedGame,
+                activeHint = hint,
+                selected = null,
+                hintPenaltyPulseId = it.hintPenaltyPulseId + 1L,
+            )
+        }
+        persistCurrentSession()
         hintClearJob = viewModelScope.launch {
             delay(3500L)
             _uiState.update { it.copy(activeHint = null) }
@@ -743,6 +820,10 @@ class GameViewModel(
         autoMoveJob?.cancel()
         hintClearJob?.cancel()
         super.onCleared()
+    }
+
+    companion object {
+        const val HINT_TIME_PENALTY_SECONDS = 120L
     }
 
     class Factory(

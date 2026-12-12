@@ -7,6 +7,7 @@ import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.GameState
 import com.solitaire.freecell.domain.model.Rank
 import com.solitaire.freecell.domain.model.Suit
+import com.solitaire.freecell.ui.game.GameViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -221,5 +222,55 @@ class FreeCellRulesTest {
 
         assertFalse(FreeCellRules.hasAnyProductiveMoves(deadlock))
         assertNull(FreeCellRules.findSmartMoveTarget(deadlock, CardLocation.FreeCell(0)))
+    }
+
+    @Test
+    fun resolveTapSelection_highlightsFullOrClampedMovableTail_andRejectsUnmovable() {
+        val seq = listOf(
+            Card(Suit.SPADES, Rank.SIX),
+            Card(Suit.HEARTS, Rank.FIVE),
+            Card(Suit.CLUBS, Rank.FOUR),
+        )
+        // 1 empty free cell, 0 empty columns -> max movable = 2 cards!
+        // Col 1 has 7♦ (can accept 6♠ if 3 movable) AND 6♠ (can accept 5♥ for 2 cards!).
+        val clampedState = emptyState(
+            freeCells = listOf(null, Card(Suit.SPADES, Rank.KING), Card(Suit.HEARTS, Rank.KING), Card(Suit.DIAMONDS, Rank.KING)),
+            tableau = listOf(
+                listOf(Card(Suit.DIAMONDS, Rank.TEN)) + seq,
+                listOf(Card(Suit.SPADES, Rank.SIX)), // accepts 5♥ (2 cards: 5♥->4♣)
+                listOf(Card(Suit.CLUBS, Rank.NINE)),
+                listOf(Card(Suit.HEARTS, Rank.NINE)),
+                listOf(Card(Suit.SPADES, Rank.NINE)),
+                listOf(Card(Suit.DIAMONDS, Rank.NINE)),
+                listOf(Card(Suit.CLUBS, Rank.TEN)),
+                listOf(Card(Suit.HEARTS, Rank.TEN)),
+            ),
+        )
+
+        // Tapping 6♠ (index 1, 3 cards) clamps cleanly to 2 cards (5♥, 4♣) because col 1 has 6♠ and capacity is 2!
+        val clamped = FreeCellRules.resolveTapSelection(clampedState, CardLocation.Tableau(0), 1)
+        assertNotNull(clamped)
+        assertEquals(2, clamped!!.first)
+        assertEquals(listOf(Card(Suit.HEARTS, Rank.FIVE), Card(Suit.CLUBS, Rank.FOUR)), clamped.second)
+
+        // With 2 free cells -> capacity 3; tapping 6♠ onto col with 7♦ selects all 3 cards!
+        val fullCapacityState = clampedState.copy(
+            freeCells = listOf(null, null, Card(Suit.HEARTS, Rank.KING), Card(Suit.DIAMONDS, Rank.KING)),
+            tableau = clampedState.tableau.mapIndexed { idx, col ->
+                if (idx == 1) listOf(Card(Suit.DIAMONDS, Rank.SEVEN)) else col
+            },
+        )
+        val full = FreeCellRules.resolveTapSelection(fullCapacityState, CardLocation.Tableau(0), 1)
+        assertNotNull(full)
+        assertEquals(1, full!!.first)
+        assertEquals(seq, full.second)
+
+        // Buried non-sequence card (10♦ at index 0) cannot be selected
+        assertNull(FreeCellRules.resolveTapSelection(fullCapacityState, CardLocation.Tableau(0), 0))
+    }
+
+    @Test
+    fun hintPenaltyConstant_isTwoMinutes() {
+        assertEquals(120L, GameViewModel.HINT_TIME_PENALTY_SECONDS)
     }
 }

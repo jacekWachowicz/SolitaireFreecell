@@ -1,18 +1,28 @@
 package com.solitaire.freecell.ui.components
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -21,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,16 +42,19 @@ import com.solitaire.freecell.data.AppSettings
 import com.solitaire.freecell.data.ThemeMode
 import com.solitaire.freecell.ui.i18n.AppLanguage
 import com.solitaire.freecell.ui.i18n.appString
+import com.solitaire.freecell.ui.theme.AppThemePreset
+import com.solitaire.freecell.ui.theme.ThemeRegistry
 
 @Composable
 fun SettingsDialog(
     settings: AppSettings,
     onLanguageSelected: (AppLanguage) -> Unit,
+    onThemeSelected: (String) -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onZenModeChanged: (Boolean) -> Unit,
     onAutoSafeMoveChanged: (Boolean) -> Unit,
-    onSingleTapMoveChanged: (Boolean) -> Unit,
+    onDoubleTapSmartMoveChanged: (Boolean) -> Unit,
     onShowAutoCompleteButtonChanged: (Boolean) -> Unit,
     onShowTimerAndScoreChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -103,6 +117,25 @@ fun SettingsDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
+                    text = appString(R.string.settings_table_theme),
+                    color = colors.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ThemeRegistry.presets.forEach { preset ->
+                        ThemePresetRow(
+                            preset = preset,
+                            selected = settings.selectedThemeId == preset.id,
+                            onClick = { onThemeSelected(preset.id) },
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
                     text = appString(R.string.settings_theme_mode),
                     color = colors.onSurfaceVariant,
                     fontSize = 12.sp,
@@ -133,7 +166,10 @@ fun SettingsDialog(
                     )
                 }
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (
+                    settings.selectedThemeId == ThemeRegistry.THEME_MATERIAL_YOU &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ) {
                     Spacer(modifier = Modifier.height(10.dp))
                     SettingToggleRow(
                         title = appString(R.string.settings_dynamic_color),
@@ -160,19 +196,19 @@ fun SettingsDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 SettingToggleRow(
-                    title = appString(R.string.settings_auto_safe_move),
-                    subtitle = appString(R.string.settings_auto_safe_move_desc),
-                    checked = settings.autoSafeMove,
-                    onCheckedChange = onAutoSafeMoveChanged,
+                    title = appString(R.string.settings_double_tap_move),
+                    subtitle = appString(R.string.settings_double_tap_move_desc),
+                    checked = settings.doubleTapSmartMove,
+                    onCheckedChange = onDoubleTapSmartMoveChanged,
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 SettingToggleRow(
-                    title = appString(R.string.settings_single_tap_move),
-                    subtitle = appString(R.string.settings_single_tap_move_desc),
-                    checked = settings.singleTapMove,
-                    onCheckedChange = onSingleTapMoveChanged,
+                    title = appString(R.string.settings_auto_safe_move),
+                    subtitle = appString(R.string.settings_auto_safe_move_desc),
+                    checked = settings.autoSafeMove,
+                    onCheckedChange = onAutoSafeMoveChanged,
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -202,6 +238,73 @@ fun SettingsDialog(
                         Text(text = appString(R.string.close), fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePresetRow(
+    preset: AppThemePreset,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) colors.primaryContainer else colors.surfaceContainer,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.6f),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 3-dot palette swatch (table, primary, card)
+                Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(preset.previewTable)
+                            .border(1.dp, colors.outlineVariant, CircleShape),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(preset.previewPrimary)
+                            .border(1.dp, colors.outlineVariant, CircleShape),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(preset.previewCard)
+                            .border(1.dp, colors.outlineVariant, CircleShape),
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = appString(preset.nameResId),
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = colors.onPrimaryContainer,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
