@@ -395,10 +395,15 @@ fun StreakResetConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = appString(R.string.streak_reset_title), fontWeight = FontWeight.Bold)
+            Text(text = appString(R.string.abandon_game_title), fontWeight = FontWeight.Bold)
         },
         text = {
-            Text(text = appString(R.string.streak_reset_message, currentStreak))
+            val message = if (currentStreak > 0) {
+                appString(R.string.abandon_game_loss_and_streak_message, currentStreak)
+            } else {
+                appString(R.string.abandon_game_loss_message)
+            }
+            Text(text = message)
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {

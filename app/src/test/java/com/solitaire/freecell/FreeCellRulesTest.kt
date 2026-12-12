@@ -76,7 +76,7 @@ class FreeCellRulesTest {
     }
 
     @Test
-    fun foundationStacking_andPullingCardOffFoundation_workCorrectly() {
+    fun foundationStacking_locksCardsOncePlacedOnFoundation() {
         val aceSpades = Card(Suit.SPADES, Rank.ACE)
         val twoSpades = Card(Suit.SPADES, Rank.TWO)
         val threeHearts = Card(Suit.HEARTS, Rank.THREE)
@@ -100,11 +100,10 @@ class FreeCellRulesTest {
         val (s2, _) = FreeCellRules.applyMove(s1, CardLocation.FreeCell(1), null, CardLocation.Foundation(0))!!
         assertEquals(20, s2.score)
 
-        // Top card (2♠) can be pulled back from foundation onto 3♥
-        assertTrue(FreeCellRules.canMove(s2, CardLocation.Foundation(0), null, CardLocation.Tableau(0)))
-        val (s3, _) = FreeCellRules.applyMove(s2, CardLocation.Foundation(0), null, CardLocation.Tableau(0))!!
-        assertEquals(10, s3.score)
-        assertEquals(listOf(threeHearts, twoSpades), s3.tableau[0])
+        // Cards placed on foundations are locked (cannot be moved back to Tableau or FreeCell; Undo only)
+        assertFalse(FreeCellRules.canMove(s2, CardLocation.Foundation(0), null, CardLocation.Tableau(0)))
+        assertFalse(FreeCellRules.canMove(s2, CardLocation.Foundation(0), null, CardLocation.FreeCell(2)))
+        assertNull(FreeCellRules.resolveTapSelection(s2, CardLocation.Foundation(0), null))
     }
 
     @Test

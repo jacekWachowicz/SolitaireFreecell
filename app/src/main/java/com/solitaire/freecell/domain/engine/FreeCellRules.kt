@@ -72,13 +72,7 @@ object FreeCellRules {
                 state.freeCells[from.index]?.let { listOf(it) }
             }
         }
-        is CardLocation.Foundation -> {
-            if (from.index !in state.foundations.indices) {
-                null
-            } else {
-                state.foundations[from.index].lastOrNull()?.let { listOf(it) }
-            }
-        }
+        is CardLocation.Foundation -> null
         is CardLocation.Tableau -> {
             if (from.column !in state.tableau.indices) {
                 null
@@ -105,7 +99,7 @@ object FreeCellRules {
         cardIndex: Int? = null,
         to: CardLocation,
     ): Boolean {
-        if (from == to) return false
+        if (from == to || from is CardLocation.Foundation) return false
         val movingCards = getCardsForMove(state, from, cardIndex) ?: return false
         if (movingCards.isEmpty()) return false
 

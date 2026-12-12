@@ -75,6 +75,9 @@
 
     <string name="streak_reset_title">Reset Win Streak?</string>
     <string name="streak_reset_message">Abandoning a started game will reset your current win streak (%d in a row). Do you want to continue?</string>
+    <string name="abandon_game_title">Abandon Current Game?</string>
+    <string name="abandon_game_loss_message">Starting a new game will record the current deal as a loss in your statistics. Do you want to continue?</string>
+    <string name="abandon_game_loss_and_streak_message">Abandoning this game will record it as a loss in your statistics and reset your current win streak (%d in a row). Do you want to continue?</string>
 
     <string name="new_game_dialog_title">New Game</string>
     <string name="new_game_dialog_subtitle">Select difficulty or restart the current deal</string>

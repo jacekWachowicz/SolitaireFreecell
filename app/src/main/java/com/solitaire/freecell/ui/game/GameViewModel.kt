@@ -294,8 +294,14 @@ class GameViewModel(
             activeGame.hasStarted &&
             !activeGame.isWon &&
             !currentState.hasRecordedLossForCurrentGame
+        val preview = currentState.savedGamePreview
+        val isAbandoningSavedStartedGame = activeGame == null &&
+            preview != null &&
+            preview.state.hasStarted &&
+            !preview.state.isWon &&
+            !preview.hasRecordedLossOnRestart
 
-        if (!confirmedAbandon && isAbandoningActiveStartedGame && currentState.profile.globalCurrentStreak > 0) {
+        if (!confirmedAbandon && (isAbandoningActiveStartedGame || isAbandoningSavedStartedGame)) {
             pendingAbandonAction = { startNewGame(difficulty, confirmedAbandon = true) }
             _uiState.update {
                 it.copy(
@@ -367,12 +373,11 @@ class GameViewModel(
     fun restartCurrentDeal(confirmedAbandon: Boolean = false) {
         val currentState = _uiState.value
         val activeGame = currentState.gameState ?: return
-        val needsStreakWarning = activeGame.hasStarted &&
+        val needsWarning = activeGame.hasStarted &&
             !activeGame.isWon &&
-            !currentState.hasRecordedLossForCurrentGame &&
-            currentState.profile.globalCurrentStreak > 0
+            !currentState.hasRecordedLossForCurrentGame
 
-        if (!confirmedAbandon && needsStreakWarning) {
+        if (!confirmedAbandon && needsWarning) {
             pendingAbandonAction = { restartCurrentDeal(confirmedAbandon = true) }
             _uiState.update {
                 it.copy(
@@ -550,13 +555,15 @@ class GameViewModel(
         val updatedUndoStack = (current.undoStack + prevGame)
             .takeLast(SavedGameSession.MAX_SAVED_UNDO_HISTORY)
 
+        val resolvedFromIndex = cardIndex
+            ?: (from as? CardLocation.Tableau)?.let { prevGame.tableau[it.column].lastIndex }
         val animationEvent = if (emitAnimation) {
             MoveAnimationEvent(
                 id = ++animationCounter,
                 from = from,
                 to = to,
                 cards = move.cards,
-                fromCardIndex = cardIndex,
+                fromCardIndex = resolvedFromIndex,
                 destStartIndex = destStartIdx,
                 isFastCascade = false,
             )
@@ -594,7 +601,7 @@ class GameViewModel(
         autoMoveJob?.cancel()
         autoMoveJob = viewModelScope.launch {
             while (true) {
-                delay(120L)
+                delay(150L)
                 val s = _uiState.value
                 val game = s.gameState ?: break
                 if (game.isWon || s.isAutoCompleting) break
@@ -619,7 +626,7 @@ class GameViewModel(
                     cards = safeMove.cards,
                     fromCardIndex = (safeMove.from as? CardLocation.Tableau)?.let { game.tableau[it.column].lastIndex },
                     destStartIndex = destStartIdx,
-                    isFastCascade = true,
+                    isFastCascade = false,
                 )
 
                 _uiState.update {

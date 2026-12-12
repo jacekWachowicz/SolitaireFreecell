@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -162,6 +161,7 @@ fun GameScreen(
     val activeFlights = remember { mutableStateListOf<CardFlightAnimation>() }
     var nextFlightId by remember { mutableLongStateOf(1L) }
     var nextDragId by remember { mutableLongStateOf(1L) }
+    var processedAnimationId by remember { mutableLongStateOf(0L) }
     var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var lastCardWidthPx by remember { mutableStateOf(120f) }
     var lastCardHeightPx by remember { mutableStateOf(168f) }
@@ -176,8 +176,15 @@ fun GameScreen(
     val currentOnCardDropped by rememberUpdatedState(onCardDropped)
     val currentIsBusy by rememberUpdatedState(uiState.isAutoCompleting || uiState.isGeneratingDeal)
 
-    val hiddenFlightCardIds = remember(activeFlights.size, activeFlights.toList()) {
-        activeFlights.flatMap { flight -> flight.cards.map { it.id } }.toSet()
+    val pendingAnimationCards = uiState.lastMoveAnimation
+        ?.takeIf { it.id != processedAnimationId }
+        ?.cards
+        ?.map { it.id }
+        ?.toSet()
+        ?: emptySet()
+
+    val hiddenFlightCardIds = remember(activeFlights.size, activeFlights.toList(), pendingAnimationCards) {
+        activeFlights.flatMap { flight -> flight.cards.map { it.id } }.toSet() + pendingAnimationCards
     }
 
     // Hint +2:00 indicator pulse
@@ -200,6 +207,18 @@ fun GameScreen(
         }
     }
 
+    fun sourceTopLeftInRoot(from: CardLocation, fromCardIndex: Int?): Offset? {
+        val base = slotBounds[from]?.topLeft ?: return null
+        return when (from) {
+            is CardLocation.FreeCell, is CardLocation.Foundation -> base
+            is CardLocation.Tableau -> {
+                val idx = fromCardIndex ?: 0
+                val stepPx = tableauColumnStepsPx[from.column] ?: lastOverlapStepPx
+                base + Offset(0f, stepPx * idx)
+            }
+        }
+    }
+
     fun destinationTopLeftInRoot(state: GameState, to: CardLocation, customIndex: Int? = null): Offset? {
         val base = slotBounds[to]?.topLeft ?: return null
         return when (to) {
@@ -215,9 +234,11 @@ fun GameScreen(
     // Trigger smooth flight animation for smart-moves, tap-to-place, safe-moves, auto-complete
     LaunchedEffect(uiState.lastMoveAnimation?.id) {
         val event = uiState.lastMoveAnimation ?: return@LaunchedEffect
-        val firstCard = event.cards.firstOrNull() ?: return@LaunchedEffect
-        val startTopLeft = cardPositionsInRoot[firstCard.id]
-            ?: slotBounds[event.from]?.topLeft
+        if (event.id == processedAnimationId) return@LaunchedEffect
+        processedAnimationId = event.id
+
+        val startTopLeft = sourceTopLeftInRoot(event.from, event.fromCardIndex)
+            ?: event.cards.firstOrNull()?.let { cardPositionsInRoot[it.id] }
             ?: return@LaunchedEffect
         val destTopLeft = destinationTopLeftInRoot(game, event.to, event.destStartIndex)
             ?: return@LaunchedEffect
@@ -237,7 +258,7 @@ fun GameScreen(
             cardWidthPx = lastCardWidthPx,
             cardHeightPx = lastCardHeightPx,
             overlapStepPx = stepPx,
-            durationMs = if (event.isFastCascade) 115 else 200,
+            durationMs = if (event.isFastCascade) 130 else 210,
             isFoundationTarget = event.to is CardLocation.Foundation,
         )
     }
@@ -553,7 +574,7 @@ fun GameScreen(
                                                     cardIndex = null,
                                                     card = topCard,
                                                     cardsProvider = { listOf(topCard) },
-                                                    canDragProvider = { !currentIsBusy && !currentGameState.isWon },
+                                                    canDragProvider = { false },
                                                     cardWidthPx = cardWidthPx,
                                                     cardHeightPx = cardHeightPx,
                                                     overlapStepPx = 0f,
@@ -1036,65 +1057,77 @@ private fun DraggableCardContainer(
             }
             .pointerInput(location, cardIndex, card.id) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    down.consume()
                     val initialCoords = coords?.takeIf { it.isAttached }
                     val downPointerInRoot = initialCoords?.localToRoot(down.position)
+                    val touchSlop = viewConfiguration.touchSlop
 
-                    var startedDrag = false
-                    val slopResult = awaitTouchSlopOrCancellation(down.id) { change, _ ->
-                        change.consume()
-                        startedDrag = true
-                    }
-
-                    if (!startedDrag || slopResult == null) {
-                        if (slopResult == null) {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (!change.pressed) {
+                            change.consume()
                             latestOnTap()
+                            return@awaitEachGesture
                         }
-                        return@awaitEachGesture
-                    }
 
-                    val layoutCoords = coords?.takeIf { it.isAttached } ?: return@awaitEachGesture
-                    if (!latestCanDrag()) {
-                        latestOnTap()
-                        return@awaitEachGesture
-                    }
-                    val movingCards = latestCardsProvider()
-                    if (movingCards.isNullOrEmpty()) {
-                        latestOnTap()
-                        return@awaitEachGesture
-                    }
+                        val distance = (change.position - down.position).getDistance()
+                        if (distance > touchSlop) {
+                            val layoutCoords = coords?.takeIf { it.isAttached }
+                            val canDragNow = layoutCoords != null && latestCanDrag()
+                            val movingCards = if (canDragNow) latestCardsProvider() else null
 
-                    val cardTopLeftInRoot = layoutCoords.boundsInRoot().topLeft
-                    val pointerInRoot = layoutCoords.localToRoot(slopResult.position)
-                    val anchorDownPointer = downPointerInRoot ?: pointerInRoot
-                    val grabOffset = anchorDownPointer - cardTopLeftInRoot
+                            if (canDragNow && !movingCards.isNullOrEmpty()) {
+                                change.consume()
+                                val cardTopLeftInRoot = layoutCoords!!.boundsInRoot().topLeft
+                                val pointerInRoot = layoutCoords.localToRoot(change.position)
+                                val anchorDownPointer = downPointerInRoot ?: pointerInRoot
+                                val grabOffset = anchorDownPointer - cardTopLeftInRoot
 
-                    latestOnDragStart(
-                        ActiveDragState(
-                            dragId = 0L,
-                            from = location,
-                            cardIndex = cardIndex,
-                            cards = movingCards,
-                            sourceTopLeftInRoot = cardTopLeftInRoot,
-                            grabOffset = grabOffset,
-                            pointerInRoot = pointerInRoot,
-                            cardWidthPx = cardWidthPx,
-                            cardHeightPx = cardHeightPx,
-                            overlapStepPx = overlapStepPx,
-                            hoveredTarget = null,
-                        ),
-                    )
+                                latestOnDragStart(
+                                    ActiveDragState(
+                                        dragId = 0L,
+                                        from = location,
+                                        cardIndex = cardIndex,
+                                        cards = movingCards,
+                                        sourceTopLeftInRoot = cardTopLeftInRoot,
+                                        grabOffset = grabOffset,
+                                        pointerInRoot = pointerInRoot,
+                                        cardWidthPx = cardWidthPx,
+                                        cardHeightPx = cardHeightPx,
+                                        overlapStepPx = overlapStepPx,
+                                        hoveredTarget = null,
+                                    ),
+                                )
 
-                    val completed = drag(slopResult.id) { change ->
-                        change.consume()
-                        val attachedCoords = coords?.takeIf { it.isAttached } ?: return@drag
-                        val updatedPointer = attachedCoords.localToRoot(change.position)
-                        latestOnDragUpdate(updatedPointer)
-                    }
-                    if (completed) {
-                        latestOnDragEnd()
-                    } else {
-                        latestOnDragCancel()
+                                val completed = drag(down.id) { dragChange ->
+                                    dragChange.consume()
+                                    val attachedCoords = coords?.takeIf { it.isAttached } ?: return@drag
+                                    val updatedPointer = attachedCoords.localToRoot(dragChange.position)
+                                    latestOnDragUpdate(updatedPointer)
+                                }
+                                if (completed) {
+                                    latestOnDragEnd()
+                                } else {
+                                    latestOnDragCancel()
+                                }
+                                return@awaitEachGesture
+                            } else {
+                                change.consume()
+                                while (true) {
+                                    val upEvent = awaitPointerEvent()
+                                    val upChange = upEvent.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                    upChange.consume()
+                                    if (!upChange.pressed) {
+                                        if ((upChange.position - down.position).getDistance() <= touchSlop * 2f) {
+                                            latestOnTap()
+                                        }
+                                        return@awaitEachGesture
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             },

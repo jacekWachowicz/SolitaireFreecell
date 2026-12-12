@@ -75,6 +75,9 @@
 
     <string name="streak_reset_title">Zresetować serię wygranych?</string>
     <string name="streak_reset_message">Porzucenie rozpoczętej gry zresetuje aktualną serię zwycięstw (%d z rzędu). Czy na pewno chcesz kontynuować?</string>
+    <string name="abandon_game_title">Porzucić bieżącą partię?</string>
+    <string name="abandon_game_loss_message">Rozpoczęcie nowej gry zapisze bieżącą partię w statystykach jako niewygraną. Czy na pewno chcesz kontynuować?</string>
+    <string name="abandon_game_loss_and_streak_message">Porzucenie tej partii zapisze ją w statystykach jako niewygraną oraz zresetuje aktualną serię zwycięstw (%d z rzędu). Czy na pewno chcesz kontynuować?</string>
 
     <string name="new_game_dialog_title">Nowa gra</string>
     <string name="new_game_dialog_subtitle">Wybierz trudność lub powtórz bieżące rozdanie</string>
