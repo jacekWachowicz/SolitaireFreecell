@@ -53,6 +53,11 @@ data class MoveAnimationEvent(
     val isFastCascade: Boolean = false,
 )
 
+data class MoveAnimationBatch(
+    val id: Long,
+    val events: List<MoveAnimationEvent>,
+)
+
 data class MainUiState(
     val currentScreen: AppScreen = AppScreen.HOME,
     val profile: PlayerProfile = PlayerProfile(),
@@ -72,7 +77,7 @@ data class MainUiState(
     val showNewGameDialog: Boolean = false,
     val showSettingsDialog: Boolean = false,
     val pendingStreakResetWarning: Boolean = false,
-    val lastMoveAnimation: MoveAnimationEvent? = null,
+    val lastMoveBatch: MoveAnimationBatch? = null,
     val hintPenaltyPulseId: Long = 0L,
 )
 
@@ -163,7 +168,7 @@ class GameViewModel(
                 showNewGameDialog = false,
                 victoryAward = null,
                 noMoreMoves = false,
-                lastMoveAnimation = null,
+                lastMoveBatch = null,
             )
         }
     }
@@ -557,15 +562,20 @@ class GameViewModel(
 
         val resolvedFromIndex = cardIndex
             ?: (from as? CardLocation.Tableau)?.let { prevGame.tableau[it.column].lastIndex }
-        val animationEvent = if (emitAnimation) {
-            MoveAnimationEvent(
+        val animationBatch = if (emitAnimation) {
+            MoveAnimationBatch(
                 id = ++animationCounter,
-                from = from,
-                to = to,
-                cards = move.cards,
-                fromCardIndex = resolvedFromIndex,
-                destStartIndex = destStartIdx,
-                isFastCascade = false,
+                events = listOf(
+                    MoveAnimationEvent(
+                        id = ++animationCounter,
+                        from = from,
+                        to = to,
+                        cards = move.cards,
+                        fromCardIndex = resolvedFromIndex,
+                        destStartIndex = destStartIdx,
+                        isFastCascade = false,
+                    ),
+                ),
             )
         } else {
             null
@@ -579,7 +589,7 @@ class GameViewModel(
                 activeHint = null,
                 noMoreMoves = false,
                 canAutoComplete = FreeCellRules.canAutoComplete(nextGame),
-                lastMoveAnimation = animationEvent ?: it.lastMoveAnimation,
+                lastMoveBatch = animationBatch ?: it.lastMoveBatch,
             )
         }
 
@@ -619,21 +629,26 @@ class GameViewModel(
                 val nextGame = applied.first
                 soundManager.playFoundation()
 
-                val animEvent = MoveAnimationEvent(
+                val animBatch = MoveAnimationBatch(
                     id = ++animationCounter,
-                    from = safeMove.from,
-                    to = safeMove.to,
-                    cards = safeMove.cards,
-                    fromCardIndex = (safeMove.from as? CardLocation.Tableau)?.let { game.tableau[it.column].lastIndex },
-                    destStartIndex = destStartIdx,
-                    isFastCascade = false,
+                    events = listOf(
+                        MoveAnimationEvent(
+                            id = ++animationCounter,
+                            from = safeMove.from,
+                            to = safeMove.to,
+                            cards = safeMove.cards,
+                            fromCardIndex = (safeMove.from as? CardLocation.Tableau)?.let { game.tableau[it.column].lastIndex },
+                            destStartIndex = destStartIdx,
+                            isFastCascade = false,
+                        ),
+                    ),
                 )
 
                 _uiState.update {
                     it.copy(
                         gameState = nextGame,
                         canAutoComplete = FreeCellRules.canAutoComplete(nextGame),
-                        lastMoveAnimation = animEvent,
+                        lastMoveBatch = animBatch,
                     )
                 }
 
@@ -679,19 +694,24 @@ class GameViewModel(
 
                 val nextGame = applied.first
                 soundManager.playFoundation()
-                val animEvent = MoveAnimationEvent(
+                val animBatch = MoveAnimationBatch(
                     id = ++animationCounter,
-                    from = nextMove.from,
-                    to = nextMove.to,
-                    cards = nextMove.cards,
-                    fromCardIndex = (nextMove.from as? CardLocation.Tableau)?.let { latest.tableau[it.column].lastIndex },
-                    destStartIndex = destStartIdx,
-                    isFastCascade = true,
+                    events = listOf(
+                        MoveAnimationEvent(
+                            id = ++animationCounter,
+                            from = nextMove.from,
+                            to = nextMove.to,
+                            cards = nextMove.cards,
+                            fromCardIndex = (nextMove.from as? CardLocation.Tableau)?.let { latest.tableau[it.column].lastIndex },
+                            destStartIndex = destStartIdx,
+                            isFastCascade = true,
+                        ),
+                    ),
                 )
                 _uiState.update {
                     it.copy(
                         gameState = nextGame,
-                        lastMoveAnimation = animEvent,
+                        lastMoveBatch = animBatch,
                     )
                 }
 
@@ -702,6 +722,74 @@ class GameViewModel(
             }
             _uiState.update { it.copy(isAutoCompleting = false) }
         }
+    }
+
+    private fun indexCards(state: GameState): Map<Int, Pair<CardLocation, Int>> {
+        val map = HashMap<Int, Pair<CardLocation, Int>>(52)
+        state.freeCells.forEachIndexed { idx, card ->
+            if (card != null) map[card.id] = CardLocation.FreeCell(idx) to 0
+        }
+        state.foundations.forEachIndexed { idx, pile ->
+            pile.forEachIndexed { cardIdx, card ->
+                map[card.id] = CardLocation.Foundation(idx) to cardIdx
+            }
+        }
+        state.tableau.forEachIndexed { colIdx, col ->
+            col.forEachIndexed { cardIdx, card ->
+                map[card.id] = CardLocation.Tableau(colIdx) to cardIdx
+            }
+        }
+        return map
+    }
+
+    private fun computeUndoAnimationEvents(
+        current: GameState,
+        restored: GameState,
+    ): List<MoveAnimationEvent> {
+        val fromMap = indexCards(current)
+        val toMap = indexCards(restored)
+
+        data class MovedCard(
+            val card: Card,
+            val fromLoc: CardLocation,
+            val fromIdx: Int,
+            val toLoc: CardLocation,
+            val toIdx: Int,
+        )
+
+        val allCards = Card.fullDeck().associateBy { it.id }
+        val moved = mutableListOf<MovedCard>()
+        for ((cardId, fromPair) in fromMap) {
+            val toPair = toMap[cardId] ?: continue
+            if (fromPair.first != toPair.first) {
+                val card = allCards[cardId] ?: continue
+                moved += MovedCard(
+                    card = card,
+                    fromLoc = fromPair.first,
+                    fromIdx = fromPair.second,
+                    toLoc = toPair.first,
+                    toIdx = toPair.second,
+                )
+            }
+        }
+
+        return moved
+            .groupBy { it.fromLoc to it.toLoc }
+            .values
+            .map { group ->
+                val ordered = group.sortedBy { it.toIdx }
+                val first = ordered.first()
+                val minFromIdx = ordered.minOf { it.fromIdx }
+                MoveAnimationEvent(
+                    id = ++animationCounter,
+                    from = first.fromLoc,
+                    to = first.toLoc,
+                    cards = ordered.map { it.card },
+                    fromCardIndex = minFromIdx,
+                    destStartIndex = first.toIdx,
+                    isFastCascade = false,
+                )
+            }
     }
 
     fun undo() {
@@ -718,6 +806,12 @@ class GameViewModel(
             undoCount = game.undoCount + 1,
         )
         val remainingStack = current.undoStack.dropLast(1)
+        val undoEvents = computeUndoAnimationEvents(game, restored)
+        val undoBatch = if (undoEvents.isNotEmpty()) {
+            MoveAnimationBatch(id = ++animationCounter, events = undoEvents)
+        } else {
+            null
+        }
         soundManager.playUndo()
 
         _uiState.update {
@@ -727,6 +821,7 @@ class GameViewModel(
                 selected = null,
                 noMoreMoves = false,
                 canAutoComplete = FreeCellRules.canAutoComplete(restored),
+                lastMoveBatch = undoBatch ?: it.lastMoveBatch,
             )
         }
         persistCurrentSession()

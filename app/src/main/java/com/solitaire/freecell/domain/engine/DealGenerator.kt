@@ -76,26 +76,59 @@ object DealGenerator {
     private fun exposedAcesCount(tableau: List<List<Card>>): Int =
         tableau.count { col -> col.lastOrNull()?.rank == Rank.ACE }
 
+    private fun buildFriendlyEasyTableau(random: Random): List<List<Card>> {
+        val columns = dealDeckIntoTableau(Card.fullDeck().shuffled(random)).map { it.toMutableList() }
+        var swaps = 0
+        for (colIdx in columns.indices) {
+            val col = columns[colIdx]
+            for (row in 0..1) {
+                if (swaps >= 3) break
+                val card = col[row]
+                if (card.rank.value <= 2) {
+                    // Find a mid/high card in rows 3..5 of a random column (avoiding bottom exposed row)
+                    val targetCols = columns.indices.shuffled(random)
+                    outer@ for (tc in targetCols) {
+                        val tCol = columns[tc]
+                        val maxRow = (tCol.lastIndex - 1).coerceAtMost(5)
+                        for (tr in 3..maxRow) {
+                            if (tCol[tr].rank.value >= 8) {
+                                val tmp = col[row]
+                                col[row] = tCol[tr]
+                                tCol[tr] = tmp
+                                swaps++
+                                break@outer
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return columns.map { it.toList() }
+    }
+
     private fun generateEasyTableau(random: Random): List<List<Card>> {
         var bestCandidate: List<List<Card>>? = null
         var bestDistance = Int.MAX_VALUE
 
-        repeat(45) {
-            val deck = Card.fullDeck().shuffled(random)
-            val tableau = dealDeckIntoTableau(deck)
+        repeat(45) { attempt ->
+            val tableau = if (attempt % 2 == 0) {
+                buildFriendlyEasyTableau(random)
+            } else {
+                dealDeckIntoTableau(Card.fullDeck().shuffled(random))
+            }
             val state = createGameState(1, Difficulty.EASY, tableau)
             if (FreeCellRules.canAutoComplete(state) || exposedAcesCount(tableau) >= 3) {
                 return@repeat
             }
 
-            val solveResult = FreeCellSolver.solve(state, maxNodes = 400)
+            val solveResult = FreeCellSolver.solve(state, maxNodes = 250)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                if (metrics.burialScore in 38..68 && solveResult.nodesExpanded in 8..90) {
+                if (metrics.burialScore in 24..46 && solveResult.nodesExpanded in 4..45) {
                     return tableau
                 }
-                val distance = abs(metrics.burialScore - 52) +
-                    if (solveResult.nodesExpanded < 6) 40 else 0
+                val distance = abs(metrics.burialScore - 35) +
+                    if (solveResult.nodesExpanded < 4) 40 else 0
                 if (distance < bestDistance) {
                     bestDistance = distance
                     bestCandidate = tableau

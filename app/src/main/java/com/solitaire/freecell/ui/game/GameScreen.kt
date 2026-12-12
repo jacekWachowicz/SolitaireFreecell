@@ -100,7 +100,7 @@ import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.home.difficultyName
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.stats.formatElapsedTime
-import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
+import com.solitaire.freecell.ui.theme.TablePatternBackground
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -111,7 +111,6 @@ private data class ActiveDragState(
     val cards: List<Card>,
     val sourceTopLeftInRoot: Offset,
     val grabOffset: Offset,
-    val nudgeOffsetPx: Offset,
     val pointerInRoot: Offset,
     val cardWidthPx: Float,
     val cardHeightPx: Float,
@@ -151,7 +150,6 @@ fun GameScreen(
 ) {
     val game = uiState.gameState ?: return
     val colors = MaterialTheme.colorScheme
-    val palette = LocalSolitaireCardPalette.current
     val density = LocalDensity.current
     val isZenMode = uiState.settings.zenMode
 
@@ -162,27 +160,27 @@ fun GameScreen(
     val activeFlights = remember { mutableStateListOf<CardFlightAnimation>() }
     var nextFlightId by remember { mutableLongStateOf(1L) }
     var nextDragId by remember { mutableLongStateOf(1L) }
-    var processedAnimationId by remember { mutableLongStateOf(0L) }
+    var processedBatchId by remember { mutableLongStateOf(0L) }
     var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
-    var rootWidthPx by remember { mutableStateOf(1080f) }
-    var currentDragVisualTopLeftInRoot by remember { mutableStateOf<Offset?>(null) }
     var lastCardWidthPx by remember { mutableStateOf(120f) }
     var lastCardHeightPx by remember { mutableStateOf(168f) }
     var lastOverlapStepPx by remember { mutableStateOf(36f) }
     var menuExpanded by remember { mutableStateOf(false) }
 
     var showHintPenaltyBadge by remember { mutableStateOf(false) }
-    var showVictoryDialog by remember { mutableStateOf(false) }
+    val victoryLaunchedCounts = remember(uiState.victoryAward) { mutableStateListOf(0, 0, 0, 0) }
+    var showVictoryDialog by remember(uiState.victoryAward) { mutableStateOf(false) }
+    var victoryCascadeSkipped by remember(uiState.victoryAward) { mutableStateOf(false) }
 
     val currentGameState by rememberUpdatedState(game)
     val currentOnCardTapped by rememberUpdatedState(onCardTapped)
     val currentOnCardDropped by rememberUpdatedState(onCardDropped)
     val currentIsBusy by rememberUpdatedState(uiState.isAutoCompleting || uiState.isGeneratingDeal)
 
-    val pendingAnimationCards = uiState.lastMoveAnimation
-        ?.takeIf { it.id != processedAnimationId }
-        ?.cards
-        ?.map { it.id }
+    val pendingAnimationCards = uiState.lastMoveBatch
+        ?.takeIf { it.id != processedBatchId }
+        ?.events
+        ?.flatMap { event -> event.cards.map { it.id } }
         ?.toSet()
         ?: emptySet()
 
@@ -196,17 +194,6 @@ fun GameScreen(
             showHintPenaltyBadge = true
             delay(2200L)
             showHintPenaltyBadge = false
-        }
-    }
-
-    // Delay VictoryDialog slightly so user enjoys bouncing card cascade & fireworks
-    LaunchedEffect(uiState.victoryAward) {
-        if (uiState.victoryAward != null) {
-            showVictoryDialog = false
-            delay(1100L)
-            showVictoryDialog = true
-        } else {
-            showVictoryDialog = false
         }
     }
 
@@ -234,36 +221,38 @@ fun GameScreen(
         }
     }
 
-    // Trigger smooth flight animation for smart-moves, tap-to-place, safe-moves, auto-complete
-    LaunchedEffect(uiState.lastMoveAnimation?.id) {
-        val event = uiState.lastMoveAnimation ?: return@LaunchedEffect
-        if (event.id == processedAnimationId) return@LaunchedEffect
-        processedAnimationId = event.id
+    // Trigger smooth flight animations for Undo, smart-moves, tap-to-place, safe-moves, auto-complete
+    LaunchedEffect(uiState.lastMoveBatch?.id) {
+        val batch = uiState.lastMoveBatch ?: return@LaunchedEffect
+        if (batch.id == processedBatchId) return@LaunchedEffect
+        processedBatchId = batch.id
 
-        val startTopLeft = sourceTopLeftInRoot(event.from, event.fromCardIndex)
-            ?: event.cards.firstOrNull()?.let { cardPositionsInRoot[it.id] }
-            ?: return@LaunchedEffect
-        val destTopLeft = destinationTopLeftInRoot(game, event.to, event.destStartIndex)
-            ?: return@LaunchedEffect
-        val stepPx = if (event.from is CardLocation.Tableau) {
-            tableauColumnStepsPx[event.from.column] ?: lastOverlapStepPx
-        } else if (event.to is CardLocation.Tableau) {
-            tableauColumnStepsPx[event.to.column] ?: lastOverlapStepPx
-        } else {
-            lastOverlapStepPx
+        batch.events.forEach { event ->
+            val startTopLeft = sourceTopLeftInRoot(event.from, event.fromCardIndex)
+                ?: event.cards.firstOrNull()?.let { cardPositionsInRoot[it.id] }
+                ?: return@forEach
+            val destTopLeft = destinationTopLeftInRoot(game, event.to, event.destStartIndex)
+                ?: return@forEach
+            val stepPx = if (event.from is CardLocation.Tableau) {
+                tableauColumnStepsPx[event.from.column] ?: lastOverlapStepPx
+            } else if (event.to is CardLocation.Tableau) {
+                tableauColumnStepsPx[event.to.column] ?: lastOverlapStepPx
+            } else {
+                lastOverlapStepPx
+            }
+
+            activeFlights += CardFlightAnimation(
+                id = nextFlightId++,
+                cards = event.cards,
+                startTopLeftInRoot = startTopLeft,
+                targetTopLeftInRoot = destTopLeft,
+                cardWidthPx = lastCardWidthPx,
+                cardHeightPx = lastCardHeightPx,
+                overlapStepPx = stepPx,
+                durationMs = if (event.isFastCascade) 130 else 210,
+                isFoundationTarget = event.to is CardLocation.Foundation,
+            )
         }
-
-        activeFlights += CardFlightAnimation(
-            id = nextFlightId++,
-            cards = event.cards,
-            startTopLeftInRoot = startTopLeft,
-            targetTopLeftInRoot = destTopLeft,
-            cardWidthPx = lastCardWidthPx,
-            cardHeightPx = lastCardHeightPx,
-            overlapStepPx = stepPx,
-            durationMs = if (event.isFastCascade) 130 else 210,
-            isFoundationTarget = event.to is CardLocation.Foundation,
-        )
     }
 
     fun findBestDropTarget(
@@ -291,28 +280,17 @@ fun GameScreen(
 
     fun startActiveDrag(start: ActiveDragState) {
         onClearSelection()
-        val cardCenterX = start.sourceTopLeftInRoot.x + start.cardWidthPx / 2f
-        val isLeftHalf = cardCenterX < (overlayOriginInRoot.x + rootWidthPx / 2f)
-        val nudge = Offset(
-            x = if (isLeftHalf) start.cardWidthPx * 0.22f else -start.cardWidthPx * 0.22f,
-            y = -start.cardHeightPx * 0.12f,
-        )
-        val initial = start.copy(
-            dragId = nextDragId++,
-            nudgeOffsetPx = nudge,
-        )
-        currentDragVisualTopLeftInRoot = initial.pointerInRoot - initial.grabOffset
-        activeDrag = initial
+        activeDrag = start.copy(dragId = nextDragId++)
     }
 
     fun updateActiveDrag(pointer: Offset) {
         activeDrag?.let { current ->
-            val visualTopLeft = (pointer - current.grabOffset) + current.nudgeOffsetPx
+            val topLeft = pointer - current.grabOffset
             val dragRect = Rect(
-                left = visualTopLeft.x,
-                top = visualTopLeft.y,
-                right = visualTopLeft.x + current.cardWidthPx,
-                bottom = visualTopLeft.y + current.cardHeightPx,
+                left = topLeft.x,
+                top = topLeft.y,
+                right = topLeft.x + current.cardWidthPx,
+                bottom = topLeft.y + current.cardHeightPx,
             )
             val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
             activeDrag = current.copy(
@@ -323,9 +301,7 @@ fun GameScreen(
     }
 
     fun handleDragFinished(finished: ActiveDragState) {
-        val releaseTopLeft = currentDragVisualTopLeftInRoot
-            ?: ((finished.pointerInRoot - finished.grabOffset) + finished.nudgeOffsetPx)
-        currentDragVisualTopLeftInRoot = null
+        val releaseTopLeft = finished.pointerInRoot - finished.grabOffset
         val target = finished.hoveredTarget
         if (target != null && FreeCellRules.canMove(currentGameState, finished.from, finished.cardIndex, target)) {
             val destTopLeft = destinationTopLeftInRoot(currentGameState, target)
@@ -359,20 +335,21 @@ fun GameScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.tableBrush())
-            .onGloballyPositioned { coords ->
-                overlayOriginInRoot = coords.boundsInRoot().topLeft
-                rootWidthPx = coords.size.width.toFloat()
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClearSelection,
-            ),
+    TablePatternBackground(
+        modifier = Modifier.fillMaxSize(),
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    overlayOriginInRoot = coords.boundsInRoot().topLeft
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClearSelection,
+                ),
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -562,7 +539,13 @@ fun GameScreen(
                                 ) {
                                     for (fIdx in 0 until GameState.FOUNDATION_COUNT) {
                                         val loc = CardLocation.Foundation(fIdx)
-                                        val pile = game.foundations[fIdx]
+                                        val fullPile = game.foundations[fIdx]
+                                        val launchedCount = if (uiState.victoryAward != null) {
+                                            victoryLaunchedCounts[fIdx].coerceAtMost(fullPile.size)
+                                        } else {
+                                            0
+                                        }
+                                        val pile = if (launchedCount > 0) fullPile.dropLast(launchedCount) else fullPile
                                         val topCard = pile.lastOrNull()
                                         val secondCard = if (pile.size >= 2) pile[pile.lastIndex - 1] else null
                                         val isHiddenByDrag = activeDrag?.from == loc
@@ -869,22 +852,9 @@ fun GameScreen(
             }
         }
 
-        // Active Dragging Card Stack Overlay: 1:1 pointer tracking + smooth lift scale & thumb-avoidance nudge
+        // Active Dragging Card Stack Overlay: 1:1 pointer tracking without scaling or shifting
         activeDrag?.let { drag ->
-            val liftProgress = remember(drag.dragId) { Animatable(0f) }
-            LaunchedEffect(drag.dragId) {
-                liftProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
-                )
-            }
-
-            val visualTopLeftInRoot = (drag.pointerInRoot - drag.grabOffset) +
-                (drag.nudgeOffsetPx * liftProgress.value)
-            currentDragVisualTopLeftInRoot = visualTopLeftInRoot
-            val localTopLeft = visualTopLeftInRoot - overlayOriginInRoot
-            val scale = 1f + 0.07f * liftProgress.value
-
+            val localTopLeft = (drag.pointerInRoot - drag.grabOffset) - overlayOriginInRoot
             val cardWidthDp = with(density) { drag.cardWidthPx.toDp() }
             val cardHeightDp = with(density) { drag.cardHeightPx.toDp() }
             val stepDp = with(density) { drag.overlapStepPx.toDp() }
@@ -896,10 +866,6 @@ fun GameScreen(
                             x = localTopLeft.x.roundToInt(),
                             y = localTopLeft.y.roundToInt(),
                         )
-                    }
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
                     }
                     .zIndex(120f),
             ) {
@@ -917,9 +883,30 @@ fun GameScreen(
             }
         }
 
-        // Victory Bouncing Cascade + Confetti & Mini-Fireworks
-        if (uiState.victoryAward != null) {
+        // Real-Card Victory Cascade (King -> Ace) + Confetti & Tap-to-Skip
+        if (uiState.victoryAward != null && !victoryCascadeSkipped && !showVictoryDialog) {
+            val foundationTopLefts = List(GameState.FOUNDATION_COUNT) { fIdx ->
+                slotBounds[CardLocation.Foundation(fIdx)]?.topLeft ?: Offset.Zero
+            }
             VictoryCelebrationOverlay(
+                foundations = game.foundations,
+                foundationTopLeftsInRoot = foundationTopLefts,
+                overlayOriginInRoot = overlayOriginInRoot,
+                cardWidthPx = lastCardWidthPx,
+                cardHeightPx = lastCardHeightPx,
+                onCardLaunched = { fIdx ->
+                    victoryLaunchedCounts[fIdx] = (victoryLaunchedCounts[fIdx] + 1).coerceAtMost(13)
+                },
+                onAllCardsFinished = {
+                    showVictoryDialog = true
+                },
+                onSkip = {
+                    for (i in 0 until GameState.FOUNDATION_COUNT) {
+                        victoryLaunchedCounts[i] = 13
+                    }
+                    victoryCascadeSkipped = true
+                    showVictoryDialog = true
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(150f),
@@ -935,6 +922,7 @@ fun GameScreen(
             ) {
                 CircularProgressIndicator(color = colors.primary)
             }
+        }
         }
     }
 
@@ -1088,7 +1076,6 @@ private fun DraggableCardContainer(
                                         cards = movingCards,
                                         sourceTopLeftInRoot = cardTopLeftInRoot,
                                         grabOffset = grabOffset,
-                                        nudgeOffsetPx = Offset.Zero,
                                         pointerInRoot = pointerInRoot,
                                         cardWidthPx = liveWidthPx,
                                         cardHeightPx = liveHeightPx,

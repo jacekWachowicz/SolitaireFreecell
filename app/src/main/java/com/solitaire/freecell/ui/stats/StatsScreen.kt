@@ -51,7 +51,7 @@ import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.formatMultiplier
 import com.solitaire.freecell.ui.home.difficultyName
 import com.solitaire.freecell.ui.i18n.appString
-import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
+import com.solitaire.freecell.ui.theme.TablePatternBackground
 
 fun formatElapsedTime(seconds: Long): String {
     val mins = seconds / 60
@@ -67,17 +67,18 @@ fun StatsScreen(
     onResetStats: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val palette = LocalSolitaireCardPalette.current
     var selectedDifficulty by remember { mutableStateOf<Difficulty?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.tableBrush())
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.TopCenter,
+    TablePatternBackground(
+        modifier = Modifier.fillMaxSize(),
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 840.dp)
@@ -217,6 +218,7 @@ fun StatsScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+        }
         }
     }
 
