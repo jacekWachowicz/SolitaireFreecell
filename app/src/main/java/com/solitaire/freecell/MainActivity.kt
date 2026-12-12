@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -47,6 +48,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,6 +67,7 @@ import com.solitaire.freecell.ui.stats.StatsScreen
 import com.solitaire.freecell.ui.theme.FreeCellSolitaireTheme
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
+import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
@@ -109,18 +114,38 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val lifecycleOwner = LocalLifecycleOwner.current
+            val coroutineScope = rememberCoroutineScope()
 
             val emphasizedEasing = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
+            val releaseEasing = remember { CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f) }
             val backProgressAnim = remember { Animatable(0f) }
             val commitExitAnim = remember { Animatable(0f) }
             var isZenBackGesture by remember { mutableStateOf(false) }
             var backSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
             var wasFromPredictiveBack by remember { mutableStateOf(false) }
 
-            DisposableEffect(lifecycleOwner) {
+            val isZenActiveOnGame = uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode
+
+            fun applyStatusBarVisibility(hidden: Boolean) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (hidden) {
+                    controller.hide(WindowInsetsCompat.Type.statusBars())
+                } else {
+                    controller.show(WindowInsetsCompat.Type.statusBars())
+                }
+            }
+
+            LaunchedEffect(isZenActiveOnGame) {
+                applyStatusBarVisibility(hidden = isZenActiveOnGame)
+            }
+
+            DisposableEffect(lifecycleOwner, isZenActiveOnGame) {
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_START -> viewModel.onForegroundChanged(true)
+                        Lifecycle.Event.ON_RESUME -> applyStatusBarVisibility(hidden = isZenActiveOnGame)
                         Lifecycle.Event.ON_STOP -> viewModel.onForegroundChanged(false)
                         else -> Unit
                     }
@@ -132,18 +157,11 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(uiState.currentScreen) {
-                if (wasFromPredictiveBack) {
-                    withFrameNanos { }
-                    wasFromPredictiveBack = false
-                }
-            }
-
-            // Clear Zen predictive-back state cleanly one frame after zenMode becomes false
-            LaunchedEffect(uiState.settings.zenMode) {
-                if (!uiState.settings.zenMode && isZenBackGesture) {
+                if (uiState.currentScreen == AppScreen.HOME && wasFromPredictiveBack) {
                     withFrameNanos { }
                     backProgressAnim.snapTo(0f)
-                    isZenBackGesture = false
+                    commitExitAnim.snapTo(0f)
+                    wasFromPredictiveBack = false
                 }
             }
 
@@ -156,6 +174,7 @@ class MainActivity : ComponentActivity() {
                         backProgressAnim.snapTo(event.progress)
                     }
                     if (zenActive) {
+                        applyStatusBarVisibility(hidden = false)
                         backProgressAnim.animateTo(
                             targetValue = 1f,
                             animationSpec = tween(durationMillis = 160, easing = emphasizedEasing),
@@ -164,12 +183,12 @@ class MainActivity : ComponentActivity() {
                     } else {
                         commitExitAnim.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 200, easing = emphasizedEasing),
+                            animationSpec = tween(durationMillis = 250, easing = releaseEasing),
                         )
                         wasFromPredictiveBack = true
                         viewModel.navigateToHome()
-                        backProgressAnim.snapTo(0f)
-                        commitExitAnim.snapTo(0f)
+                        // Do NOT reset backProgressAnim/commitExitAnim synchronously here;
+                        // wait until AnimatedContent actually switches to AppScreen.HOME!
                     }
                 } catch (_: CancellationException) {
                     backProgressAnim.animateTo(
@@ -249,7 +268,7 @@ class MainActivity : ComponentActivity() {
                                         .drawBehind {
                                             val p = backProgressAnim.value.coerceIn(0f, 1f)
                                             val c = commitExitAnim.value.coerceIn(0f, 1f)
-                                            val scrimAlpha = (1f - p) * 0.26f * (1f - c)
+                                            val scrimAlpha = (1f - p) * 0.24f * (1f - c)
                                             if (scrimAlpha > 0.001f) {
                                                 drawRect(ComposeColor.Black.copy(alpha = scrimAlpha))
                                             }
@@ -266,13 +285,14 @@ class MainActivity : ComponentActivity() {
                                         val p = backProgressAnim.value.coerceIn(0f, 1f)
                                         val c = commitExitAnim.value.coerceIn(0f, 1f)
                                         val dir = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
-                                        val fgScale = (1f - 0.16f * p) * (1f - 0.10f * c)
-                                        val shiftDp = p * 44f + c * 54f
+                                        val fgScale = (1f - 0.16f * p) - 0.08f * c
+                                        val shiftDp = p * 44f + c * 96f
                                         val cornerProgress = (p * 1.35f + c).coerceIn(0f, 1f)
+                                        val exitAlpha = 1f - ((c - 0.15f) / 0.85f).coerceIn(0f, 1f)
                                         scaleX = fgScale
                                         scaleY = fgScale
                                         translationX = dir * with(density) { shiftDp.dp.toPx() }
-                                        alpha = 1f - c
+                                        alpha = exitAlpha
                                         shape = RoundedCornerShape(deviceCornerRadius * cornerProgress)
                                         clip = true
                                         shadowElevation = with(density) { (16f * (1f - c)).dp.toPx() }
@@ -327,6 +347,12 @@ class MainActivity : ComponentActivity() {
                                         isZenBackActive = isZenBackGesture,
                                         zenRevealProgressProvider = {
                                             if (isZenBackGesture) backProgressAnim.value.coerceIn(0f, 1f) else 0f
+                                        },
+                                        onZenBackRevealConsumed = {
+                                            coroutineScope.launch {
+                                                backProgressAnim.snapTo(0f)
+                                                isZenBackGesture = false
+                                            }
                                         },
                                         onCardTapped = viewModel::onCardTapped,
                                         onEmptySlotTapped = viewModel::onEmptySlotTapped,

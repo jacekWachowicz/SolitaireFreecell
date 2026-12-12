@@ -159,6 +159,7 @@ fun GameScreen(
     uiState: MainUiState,
     isZenBackActive: Boolean = false,
     zenRevealProgressProvider: () -> Float = { 0f },
+    onZenBackRevealConsumed: () -> Unit = {},
     onCardTapped: (CardLocation, Int?) -> Unit,
     onEmptySlotTapped: (CardLocation) -> Unit,
     onCardDropped: (CardLocation, Int?, CardLocation) -> Boolean,
@@ -205,10 +206,11 @@ fun GameScreen(
 
     // Unified HUD reveal fraction [0f = Zen, 1f = Full HUD] shared between toggle and predictive back
     val hudAnim = remember { Animatable(if (isZenMode) 0f else 1f) }
-    LaunchedEffect(isZenMode) {
+    LaunchedEffect(isZenMode, isZenBackActive) {
         if (!isZenMode && isZenBackActive) {
             hudAnim.snapTo(1f)
-        } else {
+            onZenBackRevealConsumed()
+        } else if (!isZenBackActive) {
             hudAnim.animateTo(
                 targetValue = if (isZenMode) 0f else 1f,
                 animationSpec = tween(
@@ -219,7 +221,7 @@ fun GameScreen(
         }
     }
     val hudFractionProvider: () -> Float = {
-        if (isZenMode && isZenBackActive) {
+        if (isZenBackActive) {
             maxOf(hudAnim.value, zenRevealProgressProvider())
         } else {
             hudAnim.value
