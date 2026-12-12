@@ -3,6 +3,7 @@
 Classic **FreeCell Solitaire** for Android, built with Kotlin and Jetpack Compose in a modern **Material You (Material 3)** aesthetic featuring dynamic themes, fluid card animations, One UI–inspired home screen reachability, and XP/level progression modeled after Microsoft Solitaire.
 
 <p align="center">
+  <img src="docs/screenshot_startpage.png" width="300" alt="FreeCell Solitaire start page screenshot" />
   <img src="docs/screenshot_gameplay.png" width="300" alt="FreeCell Solitaire gameplay screenshot" />
 </p>
 
