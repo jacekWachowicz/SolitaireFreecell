@@ -8,6 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -69,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
@@ -1455,8 +1458,9 @@ private fun BottomActionButton(
     val effectiveTint = if (enabled) tint else tint.copy(alpha = 0.35f)
     Column(
         modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 2.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -1483,29 +1487,56 @@ private fun GameOverflowMenu(
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = colors.surfaceContainerHigh,
+        tonalElevation = 6.dp,
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
     ) {
         DropdownMenuItem(
-            text = { Text(appString(R.string.stats)) },
-            leadingIcon = { Icon(Icons.Rounded.BarChart, contentDescription = null) },
+            text = { Text(appString(R.string.stats), fontWeight = FontWeight.Medium) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.BarChart,
+                    contentDescription = null,
+                    tint = colors.primary,
+                )
+            },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             onClick = {
                 onDismiss()
                 onNavigateStats()
             },
         )
         DropdownMenuItem(
-            text = { Text(appString(R.string.settings)) },
-            leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+            text = { Text(appString(R.string.settings), fontWeight = FontWeight.Medium) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = null,
+                    tint = colors.primary,
+                )
+            },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             onClick = {
                 onDismiss()
                 onOpenSettings()
             },
         )
         DropdownMenuItem(
-            text = { Text(appString(R.string.home)) },
-            leadingIcon = { Icon(Icons.Rounded.Home, contentDescription = null) },
+            text = { Text(appString(R.string.home), fontWeight = FontWeight.Medium) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Home,
+                    contentDescription = null,
+                    tint = colors.primary,
+                )
+            },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             onClick = {
                 onDismiss()
                 onNavigateHome()

@@ -142,9 +142,9 @@ fun TablePatternBackground(
 
                 else -> {
                     // Material You: soft staggered organic micro-dots
-                    val step = 26.dp.toPx()
-                    val dotAlpha = if (isDark) 0.04f else 0.035f
-                    val radius = 1.dp.toPx()
+                    val step = 24.dp.toPx()
+                    val dotAlpha = if (isDark) 0.085f else 0.075f
+                    val radius = 1.25.dp.toPx()
                     var row = 0
                     var y = step / 2f
                     while (y < h) {

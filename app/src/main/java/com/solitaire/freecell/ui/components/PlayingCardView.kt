@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,12 +37,17 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -75,49 +81,44 @@ internal fun DrawScope.drawSuitPath(
     center: Offset,
     pipSize: Float,
     color: Color,
+    glossy3d: Boolean = true,
 ) {
     val half = pipSize * 0.5f
     val x = center.x
     val y = center.y
 
-    when (suit) {
-        Suit.HEARTS -> {
-            val path = Path().apply {
-                moveTo(x, y + half * 0.86f)
-                cubicTo(
-                    x - half * 1.12f, y + half * 0.24f,
-                    x - half * 1.04f, y - half * 0.72f,
-                    x - half * 0.48f, y - half * 0.78f,
-                )
-                cubicTo(
-                    x - half * 0.14f, y - half * 0.82f,
-                    x, y - half * 0.44f,
-                    x, y - half * 0.34f,
-                )
-                cubicTo(
-                    x, y - half * 0.44f,
-                    x + half * 0.14f, y - half * 0.82f,
-                    x + half * 0.48f, y - half * 0.78f,
-                )
-                cubicTo(
-                    x + half * 1.04f, y - half * 0.72f,
-                    x + half * 1.12f, y + half * 0.24f,
-                    x, y + half * 0.86f,
-                )
-                close()
-            }
-            drawPath(path = path, color = color)
+    val unifiedPath = when (suit) {
+        Suit.HEARTS -> Path().apply {
+            moveTo(x, y + half * 0.86f)
+            cubicTo(
+                x - half * 1.12f, y + half * 0.24f,
+                x - half * 1.04f, y - half * 0.72f,
+                x - half * 0.48f, y - half * 0.78f,
+            )
+            cubicTo(
+                x - half * 0.14f, y - half * 0.82f,
+                x, y - half * 0.44f,
+                x, y - half * 0.34f,
+            )
+            cubicTo(
+                x, y - half * 0.44f,
+                x + half * 0.14f, y - half * 0.82f,
+                x + half * 0.48f, y - half * 0.78f,
+            )
+            cubicTo(
+                x + half * 1.04f, y - half * 0.72f,
+                x + half * 1.12f, y + half * 0.24f,
+                x, y + half * 0.86f,
+            )
+            close()
         }
 
-        Suit.DIAMONDS -> {
-            val path = Path().apply {
-                moveTo(x, y - half * 0.92f)
-                lineTo(x + half * 0.74f, y)
-                lineTo(x, y + half * 0.92f)
-                lineTo(x - half * 0.74f, y)
-                close()
-            }
-            drawPath(path = path, color = color)
+        Suit.DIAMONDS -> Path().apply {
+            moveTo(x, y - half * 0.92f)
+            lineTo(x + half * 0.74f, y)
+            lineTo(x, y + half * 0.92f)
+            lineTo(x - half * 0.74f, y)
+            close()
         }
 
         Suit.SPADES -> {
@@ -146,33 +147,151 @@ internal fun DrawScope.drawSuitPath(
                 close()
             }
             val stem = Path().apply {
-                moveTo(x - half * 0.06f, y + half * 0.28f)
-                lineTo(x - half * 0.26f, y + half * 0.90f)
-                lineTo(x + half * 0.26f, y + half * 0.90f)
-                lineTo(x + half * 0.06f, y + half * 0.28f)
+                moveTo(x - half * 0.07f, y + half * 0.22f)
+                lineTo(x - half * 0.27f, y + half * 0.90f)
+                lineTo(x + half * 0.27f, y + half * 0.90f)
+                lineTo(x + half * 0.07f, y + half * 0.22f)
                 close()
             }
-            drawPath(path = leaf, color = color)
-            drawPath(path = stem, color = color)
+            Path().apply { op(leaf, stem, PathOperation.Union) }
         }
 
         Suit.CLUBS -> {
             val r = half * 0.36f
-            drawCircle(color = color, radius = r, center = Offset(x, y - half * 0.44f))
-            drawCircle(color = color, radius = r, center = Offset(x - half * 0.44f, y + half * 0.12f))
-            drawCircle(color = color, radius = r, center = Offset(x + half * 0.44f, y + half * 0.12f))
-            drawCircle(color = color, radius = r * 0.55f, center = Offset(x, y + half * 0.08f))
+            val topLobe = Path().apply { addOval(Rect(center = Offset(x, y - half * 0.44f), radius = r)) }
+            val leftLobe = Path().apply { addOval(Rect(center = Offset(x - half * 0.44f, y + half * 0.12f), radius = r)) }
+            val rightLobe = Path().apply { addOval(Rect(center = Offset(x + half * 0.44f, y + half * 0.12f), radius = r)) }
+            val centerBridge = Path().apply { addOval(Rect(center = Offset(x, y + half * 0.08f), radius = r * 0.60f)) }
             val stem = Path().apply {
-                moveTo(x - half * 0.07f, y + half * 0.16f)
-                lineTo(x - half * 0.25f, y + half * 0.90f)
-                lineTo(x + half * 0.25f, y + half * 0.90f)
-                lineTo(x + half * 0.07f, y + half * 0.16f)
+                moveTo(x - half * 0.08f, y + half * 0.12f)
+                lineTo(x - half * 0.26f, y + half * 0.90f)
+                lineTo(x + half * 0.26f, y + half * 0.90f)
+                lineTo(x + half * 0.08f, y + half * 0.12f)
                 close()
             }
-            drawPath(path = stem, color = color)
+            Path().apply {
+                op(topLobe, leftLobe, PathOperation.Union)
+                op(this, rightLobe, PathOperation.Union)
+                op(this, centerBridge, PathOperation.Union)
+                op(this, stem, PathOperation.Union)
+            }
+        }
+    }
+
+    if (!glossy3d) {
+        drawPath(path = unifiedPath, color = color)
+        return
+    }
+
+    val isRed = color.red > color.blue + 0.22f
+    val topLight = if (isRed) lerp(color, Color(0xFFFF7A7E), 0.55f) else lerp(color, Color(0xFF607088), 0.45f)
+    val deepShade = if (isRed) lerp(color, Color(0xFF70040A), 0.55f) else lerp(color, Color(0xFF040609), 0.55f)
+
+    // Soft tactile drop shadow behind suit emblem
+    translate(left = pipSize * 0.024f, top = pipSize * 0.045f) {
+        drawPath(
+            path = unifiedPath,
+            color = Color.Black.copy(alpha = 0.22f),
+        )
+    }
+
+    // Main vivid 3D diagonal gradient fill
+    drawPath(
+        path = unifiedPath,
+        brush = Brush.linearGradient(
+            colors = listOf(topLight, color, deepShade),
+            start = Offset(x - half * 0.75f, y - half * 0.85f),
+            end = Offset(x + half * 0.80f, y + half * 0.88f),
+        ),
+    )
+
+    // Subtle crisp inner highlight rim for raised 3D look
+    drawPath(
+        path = unifiedPath,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isRed) 0.34f else 0.26f),
+                Color.Transparent,
+            ),
+            start = Offset(x - half * 0.8f, y - half * 0.8f),
+            end = Offset(x + half * 0.4f, y + half * 0.4f),
+        ),
+        style = Stroke(width = (pipSize * 0.028f).coerceAtLeast(0.75f)),
+    )
+
+    // Subtle upper-left specular gleam for glossy relief
+    when (suit) {
+        Suit.HEARTS -> {
+            rotate(degrees = -26f, pivot = Offset(x - half * 0.45f, y - half * 0.42f)) {
+                drawOval(
+                    color = Color.White.copy(alpha = 0.28f),
+                    topLeft = Offset(x - half * 0.68f, y - half * 0.56f),
+                    size = Size(half * 0.44f, half * 0.22f),
+                )
+            }
+        }
+        Suit.DIAMONDS -> {
+            val facet = Path().apply {
+                moveTo(x, y - half * 0.82f)
+                lineTo(x, y)
+                lineTo(x - half * 0.64f, y)
+                close()
+            }
+            drawPath(
+                path = facet,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.32f),
+                        Color.White.copy(alpha = 0.04f),
+                    ),
+                    start = Offset(x - half * 0.5f, y - half * 0.7f),
+                    end = Offset(x, y),
+                ),
+            )
+        }
+        Suit.SPADES -> {
+            rotate(degrees = 32f, pivot = Offset(x - half * 0.26f, y - half * 0.22f)) {
+                drawOval(
+                    color = Color.White.copy(alpha = 0.24f),
+                    topLeft = Offset(x - half * 0.48f, y - half * 0.34f),
+                    size = Size(half * 0.44f, half * 0.20f),
+                )
+            }
+        }
+        Suit.CLUBS -> {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.24f),
+                radius = half * 0.14f,
+                center = Offset(x - half * 0.08f, y - half * 0.54f),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.18f),
+                radius = half * 0.13f,
+                center = Offset(x - half * 0.54f, y + half * 0.02f),
+            )
         }
     }
 }
+
+private fun foundationGoldBrush(isDark: Boolean): Brush = Brush.linearGradient(
+    colors = if (isDark) {
+        listOf(
+            Color(0xFFFFF4B8),
+            Color(0xFFF6C644),
+            Color(0xFFC98B0A),
+            Color(0xFFFFE58A),
+            Color(0xFFB87904),
+        )
+    } else {
+        listOf(
+            Color(0xFFFFE57F),
+            Color(0xFFE0A81E),
+            Color(0xFFB07800),
+            Color(0xFFF7C948),
+            Color(0xFF9C6600),
+        )
+    },
+)
 
 @Composable
 fun SuitIconCanvas(
@@ -264,46 +383,48 @@ fun PlayingCardView(
     val elevation by animateDpAsState(
         targetValue = when {
             isDragging -> 14.dp
-            isSelected || isDropTarget -> 7.dp
-            else -> 3.5.dp
+            isSelected || isDropTarget -> 8.dp
+            else -> 4.dp
         },
         animationSpec = tween(durationMillis = 140),
         label = "cardElevation",
     )
 
     val courtRes = courtDrawableRes(card.rank, card.color)
+    val useGoldFoundationBorder = isOnFoundation && !isSelected && !isDropTarget && !isHinted
+    val goldBrush = remember(isDark) { foundationGoldBrush(isDark) }
 
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(CARD_ASPECT_RATIO)
-            // Soft neumorphic layered outer shadow + top-left subtle highlight
+            // Soft outer golden glow only on foundation stacks
             .drawBehind {
-                val radiusPx = cornerRadius.toPx()
-                val shadowShiftX = if (isDragging) 2.5.dp.toPx() else 1.4.dp.toPx()
-                val shadowShiftY = if (isDragging) 4.5.dp.toPx() else 2.2.dp.toPx()
-                val lightShift = 1.1.dp.toPx()
-
-                if (!isDark) {
+                if (useGoldFoundationBorder) {
+                    val radiusPx = cornerRadius.toPx()
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.70f),
-                        topLeft = Offset(-lightShift, -lightShift),
+                        brush = goldBrush,
+                        alpha = if (isDark) 0.20f else 0.16f,
+                        topLeft = Offset.Zero,
                         size = size,
                         cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        style = Stroke(width = 4.dp.toPx()),
+                    )
+                    drawRoundRect(
+                        brush = goldBrush,
+                        alpha = if (isDark) 0.36f else 0.28f,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        style = Stroke(width = 2.dp.toPx()),
                     )
                 }
-                drawRoundRect(
-                    color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.14f),
-                    topLeft = Offset(shadowShiftX, shadowShiftY),
-                    size = size,
-                    cornerRadius = CornerRadius(radiusPx, radiusPx),
-                )
             }
             .shadow(
                 elevation = elevation,
                 shape = shape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.28f),
-                spotColor = Color.Black.copy(alpha = 0.32f),
+                ambientColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.24f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.50f else 0.28f),
             )
             .clip(shape)
             .background(
@@ -311,34 +432,36 @@ fun PlayingCardView(
                     colors = listOf(palette.cardFace, palette.cardFaceBottom),
                 ),
             )
-            // Subtle inner neumorphic bevel
+            // Subtle inner top-edge sheen
             .drawBehind {
-                val stroke = 1.dp.toPx()
+                val stroke = 0.75.dp.toPx()
                 drawLine(
                     color = Color.White.copy(alpha = 0.85f),
                     start = Offset(0f, stroke * 0.5f),
                     end = Offset(size.width, stroke * 0.5f),
                     strokeWidth = stroke,
                 )
-                drawLine(
-                    color = Color.Black.copy(alpha = 0.06f),
-                    start = Offset(0f, size.height - stroke * 0.5f),
-                    end = Offset(size.width, size.height - stroke * 0.5f),
-                    strokeWidth = stroke,
-                )
             }
-            .border(width = borderWidth, color = borderColor, shape = shape),
+            .let { baseModifier ->
+                if (useGoldFoundationBorder) {
+                    baseModifier.border(width = borderWidth, brush = goldBrush, shape = shape)
+                } else {
+                    baseModifier.border(width = borderWidth, color = borderColor, shape = shape)
+                }
+            },
     ) {
         val density = LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }
-        val rankFontSize = (widthPx * 0.225f / density.density).coerceIn(9.5f, 17f).sp
-        val headerSuitDp = ((widthPx * 0.185f) / density.density).coerceIn(8.5f, 15.5f).dp
+        val cardWidth = maxWidth
+        val cardHeight = maxHeight
+        val widthPx = with(density) { cardWidth.toPx() }
+        val rankFontSize = (widthPx * 0.265f / density.density).coerceIn(11f, 21f).sp
+        val headerSuitDp = ((widthPx * 0.23f) / density.density).coerceIn(10.5f, 19f).dp
 
         // Top high-legibility strip: tightly matched rank cap-height & vector suit icon
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 5.5.dp, vertical = 3.5.dp)
+                .padding(horizontal = 4.5.dp, vertical = 3.dp)
                 .align(Alignment.TopCenter),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -350,6 +473,7 @@ fun PlayingCardView(
                     fontSize = rankFontSize,
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = rankFontSize,
+                    letterSpacing = if (card.rank == Rank.TEN) (-0.8).sp else 0.sp,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
                 maxLines = 1,
@@ -366,27 +490,34 @@ fun PlayingCardView(
             Image(
                 painter = painterResource(id = courtRes),
                 contentDescription = null,
+                alignment = Alignment.BottomCenter,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        top = maxHeight * 0.25f,
-                        bottom = 3.dp,
-                        start = 3.dp,
-                        end = 3.dp,
+                        top = cardHeight * 0.23f,
+                        bottom = 0.dp,
+                        start = 1.dp,
+                        end = 1.dp,
                     )
                     .align(Alignment.BottomCenter),
             )
         } else {
-            val pipSize = if (card.rank == Rank.ACE) maxWidth * 0.62f else maxWidth * 0.54f
-            SuitIconCanvas(
-                suit = card.suit,
-                color = suitColor,
+            Box(
                 modifier = Modifier
-                    .size(pipSize)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.73f)
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = maxHeight * 0.11f),
-            )
+                    .padding(bottom = cardHeight * 0.03f),
+                contentAlignment = Alignment.Center,
+            ) {
+                val pipSize = if (card.rank == Rank.ACE) cardWidth * 0.84f else cardWidth * 0.76f
+                SuitIconCanvas(
+                    suit = card.suit,
+                    color = suitColor,
+                    modifier = Modifier.size(pipSize),
+                )
+            }
         }
 
         // Smooth fade overlays for selection / drop target / hint
@@ -450,19 +581,35 @@ fun EmptySlotView(
     val borderWidth by animateDpAsState(
         targetValue = when {
             isDropTarget || isHinted -> 2.dp
-            isFoundation -> 1.8.dp
+            isFoundation -> 2.dp
             else -> 1.dp
         },
         animationSpec = tween(durationMillis = 150),
         label = "slotBorderWidth",
     )
 
+    val useGoldFoundationBorder = isFoundation && !isDropTarget && !isHinted
+    val goldBrush = remember(isDark) { foundationGoldBrush(isDark) }
+
     Box(
         modifier = modifier
             .aspectRatio(CARD_ASPECT_RATIO)
+            .drawBehind {
+                if (useGoldFoundationBorder) {
+                    val radiusPx = cornerRadius.toPx()
+                    drawRoundRect(
+                        brush = goldBrush,
+                        alpha = if (isDark) 0.18f else 0.15f,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        style = Stroke(width = 4.dp.toPx()),
+                    )
+                }
+            }
             .clip(shape)
             .background(fillColor)
-            // Subtle recessed neumorphic inner bevel
+            // Subtle recessed inner bevel
             .drawBehind {
                 val stroke = 1.dp.toPx()
                 drawRoundRect(
@@ -473,13 +620,23 @@ fun EmptySlotView(
                     style = Stroke(width = stroke),
                 )
             }
-            .border(width = borderWidth, color = borderColor, shape = shape),
+            .let { baseModifier ->
+                if (useGoldFoundationBorder) {
+                    baseModifier.border(width = borderWidth, brush = goldBrush, shape = shape)
+                } else {
+                    baseModifier.border(width = borderWidth, color = borderColor, shape = shape)
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (isFoundation) {
             Text(
                 text = label ?: "A",
-                color = palette.foundationBorder.copy(alpha = 0.78f),
+                color = if (isDark) {
+                    Color(0xFFF6C644).copy(alpha = 0.86f)
+                } else {
+                    Color(0xFFB88000).copy(alpha = 0.86f)
+                },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
