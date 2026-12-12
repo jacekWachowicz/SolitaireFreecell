@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,10 +26,10 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +51,6 @@ import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.i18n.appString
-import com.solitaire.freecell.ui.theme.LocalSolitaireTheme
 
 @Composable
 fun difficultyName(difficulty: Difficulty): String = when (difficulty) {
@@ -69,10 +69,10 @@ fun difficultyDescription(difficulty: Difficulty): String = when (difficulty) {
 }
 
 fun Difficulty.accentColor(): Color = when (this) {
-    Difficulty.EASY -> Color(0xFF4CAF50)
-    Difficulty.MEDIUM -> Color(0xFF2B88D8)
-    Difficulty.HARD -> Color(0xFFF59E0B)
-    Difficulty.EXPERT -> Color(0xFFE53935)
+    Difficulty.EASY -> Color(0xFF2E9B5C)
+    Difficulty.MEDIUM -> Color(0xFF2B7FD8)
+    Difficulty.HARD -> Color(0xFFE68A00)
+    Difficulty.EXPERT -> Color(0xFFD9383A)
 }
 
 @Composable
@@ -86,14 +86,14 @@ fun HomeScreen(
     onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
     val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(theme.feltBrush())
+            .background(colors.background)
             .safeDrawingPadding(),
     ) {
         BoxWithConstraints(
@@ -107,7 +107,7 @@ fun HomeScreen(
                     .widthIn(max = 920.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
             ) {
                 // Top Brand Header
                 Row(
@@ -116,78 +116,64 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.primaryContainer,
                         ) {
-                            Text(
-                                text = "♠",
-                                color = Color(0xFF1A2129),
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Black,
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "♠",
+                                    color = colors.onPrimaryContainer,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Black,
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = appString(R.string.app_name),
-                                color = Color.White,
-                                fontSize = 21.sp,
+                                color = colors.onBackground,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                             )
                             Text(
                                 text = appString(R.string.app_subtitle),
-                                color = theme.goldAccent,
+                                color = colors.primary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = theme.hudSurface,
-                            border = BorderStroke(1.dp, theme.hudBorder),
-                        ) {
-                            IconButton(onClick = onOpenStats) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BarChart,
-                                    contentDescription = appString(R.string.stats),
-                                    tint = Color.White,
-                                )
-                            }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalIconButton(onClick = onOpenStats) {
+                            Icon(
+                                imageVector = Icons.Rounded.BarChart,
+                                contentDescription = appString(R.string.stats),
+                            )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = theme.hudSurface,
-                            border = BorderStroke(1.dp, theme.hudBorder),
-                        ) {
-                            IconButton(onClick = onOpenSettings) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = appString(R.string.settings),
-                                    tint = Color.White,
-                                )
-                            }
+                        FilledTonalIconButton(onClick = onOpenSettings) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = appString(R.string.settings),
+                            )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Player Progression Card
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = theme.cardPanelSurface,
-                    border = BorderStroke(1.dp, theme.hudBorder),
+                    shape = RoundedCornerShape(24.dp),
+                    color = colors.surfaceContainerLow,
+                    tonalElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         LevelBadge(
@@ -209,7 +195,7 @@ fun HomeScreen(
                                 )
                                 Text(
                                     text = appString(R.string.total_xp_label, profile.totalXp),
-                                    color = theme.textSecondary,
+                                    color = colors.onSurfaceVariant,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                 )
@@ -222,22 +208,21 @@ fun HomeScreen(
                 if (savedGame != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xCC114F85),
-                        border = BorderStroke(1.2.dp, Color(0x80FFFFFF)),
+                        shape = RoundedCornerShape(22.dp),
+                        color = colors.primaryContainer,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = appString(R.string.continue_game),
-                                    color = Color.White,
+                                    color = colors.onPrimaryContainer,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -246,7 +231,7 @@ fun HomeScreen(
                                     text = "${difficultyName(savedGame.state.difficulty)} · " +
                                         "${appString(R.string.deal_number_short, savedGame.state.dealNumber)} · " +
                                         "${appString(R.string.moves_label)}: ${savedGame.state.moveCount}",
-                                    color = Color.White.copy(alpha = 0.85f),
+                                    color = colors.onPrimaryContainer.copy(alpha = 0.8f),
                                     fontSize = 12.sp,
                                 )
                             }
@@ -254,11 +239,7 @@ fun HomeScreen(
                             Button(
                                 onClick = onContinueGame,
                                 enabled = !isGeneratingDeal,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = theme.goldAccent,
-                                    contentColor = Color(0xFF102216),
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = CircleShape,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PlayArrow,
@@ -268,18 +249,18 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = appString(R.string.continue_action),
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
                     text = appString(R.string.choose_difficulty),
-                    color = Color.White,
+                    color = colors.onBackground,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -290,7 +271,7 @@ fun HomeScreen(
                 if (isLandscape) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         difficulties.forEach { diff ->
                             DifficultyCard(
@@ -304,10 +285,10 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             DifficultyCard(
                                 difficulty = Difficulty.EASY,
@@ -328,7 +309,7 @@ fun HomeScreen(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             DifficultyCard(
                                 difficulty = Difficulty.HARD,
@@ -350,7 +331,7 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
             }
         }
 
@@ -358,27 +339,27 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f)),
+                    .background(colors.scrim.copy(alpha = 0.45f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF0E3920),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                    shape = RoundedCornerShape(24.dp),
+                    color = colors.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(
-                            color = theme.goldAccent,
+                            color = colors.primary,
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 3.dp,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         Text(
                             text = appString(R.string.preparing_deal),
-                            color = Color.White,
+                            color = colors.onSurface,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -398,7 +379,7 @@ private fun DifficultyCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     val accent = difficulty.accentColor()
     val stats = profile.statsFor(difficulty)
     val potentialXp = XpCalculator.calculateXpEarned(difficulty, profile.globalCurrentStreak + 1)
@@ -407,9 +388,10 @@ private fun DifficultyCard(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = theme.cardPanelSurface,
-        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.65f)),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainerLow,
+        tonalElevation = 1.dp,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -422,22 +404,22 @@ private fun DifficultyCard(
                         Icon(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = null,
-                            tint = if (idx < difficulty.stars) accent else Color.White.copy(alpha = 0.18f),
+                            tint = if (idx < difficulty.stars) accent else colors.outlineVariant,
                             modifier = Modifier.size(14.dp),
                         )
                     }
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(theme.goldAccent.copy(alpha = 0.18f))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                        .clip(CircleShape)
+                        .background(colors.secondaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(
                         text = appString(R.string.xp_with_streak_label, potentialXp),
-                        color = theme.goldAccent,
+                        color = colors.onSecondaryContainer,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
@@ -446,7 +428,7 @@ private fun DifficultyCard(
 
             Text(
                 text = difficultyName(difficulty),
-                color = Color.White,
+                color = colors.onSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
@@ -455,7 +437,7 @@ private fun DifficultyCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = difficultyDescription(difficulty),
-                color = theme.textSecondary,
+                color = colors.onSurfaceVariant,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 minLines = 2,
@@ -472,13 +454,13 @@ private fun DifficultyCard(
             ) {
                 Text(
                     text = appString(R.string.wins_summary, stats.gamesWon, stats.winRatePercent),
-                    color = Color.White.copy(alpha = 0.78f),
+                    color = colors.onSurfaceVariant,
                     fontSize = 11.sp,
                 )
                 if (nextMultiplier > 1.0) {
                     Text(
                         text = appString(R.string.base_xp_label, difficulty.baseXp),
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = colors.onSurfaceVariant.copy(alpha = 0.7f),
                         fontSize = 10.sp,
                     )
                 }

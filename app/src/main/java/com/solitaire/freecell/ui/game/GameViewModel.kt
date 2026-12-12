@@ -7,6 +7,7 @@ import com.solitaire.freecell.data.AppSettings
 import com.solitaire.freecell.data.SavedGameSession
 import com.solitaire.freecell.data.SolitaireStorage
 import com.solitaire.freecell.data.SoundManager
+import com.solitaire.freecell.data.ThemeMode
 import com.solitaire.freecell.domain.engine.DealGenerator
 import com.solitaire.freecell.domain.engine.FreeCellRules
 import com.solitaire.freecell.domain.engine.HintEngine
@@ -209,6 +210,35 @@ class GameViewModel(
         }
     }
 
+    fun updateShowAutoCompleteButton(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(showAutoCompleteButton = enabled) }
+        }
+    }
+
+    fun toggleZenMode() {
+        val next = !_uiState.value.settings.zenMode
+        setZenMode(next)
+    }
+
+    fun setZenMode(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(zenMode = enabled) }
+        }
+    }
+
+    fun updateThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(themeMode = mode) }
+        }
+    }
+
+    fun updateUseDynamicColor(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(useDynamicColor = enabled) }
+        }
+    }
+
     fun resetStats() {
         viewModelScope.launch {
             storage.resetStats()
@@ -396,14 +426,6 @@ class GameViewModel(
         val selected = current.selected
         if (selected != null) {
             if (selected.from == location && selected.cardIndex == cardIndex) {
-                // Tapping the same selected card again: if singleTapMove disabled, try smart move; else deselect
-                if (!current.settings.singleTapMove) {
-                    val smartTarget = FreeCellRules.findSmartMoveTarget(game, selected.from, selected.cardIndex)
-                    if (smartTarget != null) {
-                        commitPlayerMove(selected.from, selected.cardIndex, smartTarget)
-                        return
-                    }
-                }
                 _uiState.update { it.copy(selected = null) }
                 return
             }

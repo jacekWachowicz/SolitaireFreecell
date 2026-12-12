@@ -4,9 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,9 +24,10 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,7 +59,7 @@ import com.solitaire.freecell.ui.home.accentColor
 import com.solitaire.freecell.ui.home.difficultyName
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.stats.formatElapsedTime
-import com.solitaire.freecell.ui.theme.LocalSolitaireTheme
+import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 
 @Composable
 fun VictoryDialog(
@@ -71,7 +70,8 @@ fun VictoryDialog(
     onChangeDifficulty: () -> Unit,
     onOpenStats: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalSolitaireCardPalette.current
     val initialTotalXp = (finalLevelProgress.totalXp - award.totalXpEarned).coerceAtLeast(0L)
     val startProgress = remember(award) { XpCalculator.calculateLevelProgress(initialTotalXp) }
     val barProgress = remember(award) { Animatable(startProgress.progressFraction) }
@@ -100,27 +100,27 @@ fun VictoryDialog(
 
     Dialog(onDismissRequest = {}) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = Color(0xFF0E3920),
-            border = BorderStroke(1.5.dp, theme.goldAccent.copy(alpha = 0.7f)),
+            shape = RoundedCornerShape(28.dp),
+            color = colors.surfaceContainerHigh,
+            tonalElevation = 6.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                    .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.EmojiEvents,
                     contentDescription = null,
-                    tint = theme.goldAccent,
+                    tint = palette.xpGold,
                     modifier = Modifier.size(46.dp),
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = appString(R.string.victory_title),
-                    color = Color.White,
+                    color = colors.onSurface,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -130,39 +130,40 @@ fun VictoryDialog(
                         gameState.dealNumber,
                         difficultyName(gameState.difficulty),
                     ),
-                    color = theme.textSecondary,
+                    color = colors.onSurfaceVariant,
                     fontSize = 13.sp,
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Match summary stats
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black.copy(alpha = 0.25f))
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    SummaryMetric(appString(R.string.time_label), formatElapsedTime(gameState.elapsedSeconds))
-                    SummaryMetric(appString(R.string.moves_label), gameState.moveCount.toString())
-                    SummaryMetric(appString(R.string.score_label), gameState.score.toString())
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        SummaryMetric(appString(R.string.time_label), formatElapsedTime(gameState.elapsedSeconds))
+                        SummaryMetric(appString(R.string.moves_label), gameState.moveCount.toString())
+                        SummaryMetric(appString(R.string.score_label), gameState.score.toString())
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // XP Breakdown
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.Black.copy(alpha = 0.28f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
                             text = appString(R.string.xp_earned_title),
-                            color = theme.goldAccent,
+                            color = colors.primary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -175,15 +176,15 @@ fun VictoryDialog(
                         XpBreakdownRow(
                             label = appString(R.string.streak_bonus_row, award.newStreak),
                             value = formatMultiplier(award.streakMultiplier),
-                            valueColor = theme.goldAccent,
+                            valueColor = colors.primary,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                        HorizontalDivider(color = colors.outlineVariant)
                         Spacer(modifier = Modifier.height(8.dp))
                         XpBreakdownRow(
                             label = appString(R.string.total_xp_row),
                             value = "+${award.totalXpEarned} XP",
-                            valueColor = theme.goldAccent,
+                            valueColor = colors.primary,
                             bold = true,
                         )
                     }
@@ -192,26 +193,25 @@ fun VictoryDialog(
                 if (award.leveledUp) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = theme.goldAccent.copy(alpha = 0.2f),
-                        border = BorderStroke(1.dp, theme.goldAccent),
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.primaryContainer,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
-                                tint = theme.goldAccent,
+                                tint = colors.onPrimaryContainer,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = appString(R.string.level_up_banner, award.newLevel),
-                                color = theme.goldAccent,
+                                color = colors.onPrimaryContainer,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                             )
@@ -242,15 +242,11 @@ fun VictoryDialog(
                 Button(
                     onClick = onNextDeal,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = theme.goldAccent,
-                        contentColor = Color(0xFF102216),
-                    ),
+                    shape = CircleShape,
                 ) {
                     Text(
                         text = appString(R.string.next_deal),
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
                 }
@@ -261,12 +257,10 @@ fun VictoryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = onChangeDifficulty,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        shape = CircleShape,
                     ) {
                         Text(
                             text = appString(R.string.change_difficulty),
@@ -277,9 +271,7 @@ fun VictoryDialog(
                     OutlinedButton(
                         onClick = onOpenStats,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        shape = CircleShape,
                     ) {
                         Text(
                             text = appString(R.string.stats),
@@ -295,16 +287,17 @@ fun VictoryDialog(
 
 @Composable
 private fun SummaryMetric(label: String, value: String) {
+    val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
-            color = Color.White,
+            color = colors.onSurface,
             fontSize = 16.sp,
             fontWeight = FontWeight.ExtraBold,
         )
         Text(
             text = label,
-            color = Color(0xFFCFE8D7),
+            color = colors.onSurfaceVariant,
             fontSize = 11.sp,
         )
     }
@@ -314,16 +307,17 @@ private fun SummaryMetric(label: String, value: String) {
 private fun XpBreakdownRow(
     label: String,
     value: String,
-    valueColor: Color = Color.White,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
     bold: Boolean = false,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = label,
-            color = if (bold) Color.White else Color(0xFFCFE8D7),
+            color = if (bold) colors.onSurface else colors.onSurfaceVariant,
             fontSize = if (bold) 14.sp else 13.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         )
@@ -343,12 +337,8 @@ fun NoMoreMovesDialog(
     onRestart: () -> Unit,
     onNewGame: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
     AlertDialog(
         onDismissRequest = {},
-        containerColor = Color(0xFF0E3920),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFCFE8D7),
         title = {
             Text(text = appString(R.string.no_more_moves_title), fontWeight = FontWeight.Bold)
         },
@@ -359,14 +349,14 @@ fun NoMoreMovesDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (canUndo) {
                     TextButton(onClick = onUndo) {
-                        Text(text = appString(R.string.undo), color = theme.goldAccent, fontWeight = FontWeight.Bold)
+                        Text(text = appString(R.string.undo), fontWeight = FontWeight.Bold)
                     }
                 }
                 TextButton(onClick = onRestart) {
-                    Text(text = appString(R.string.restart_deal), color = Color.White)
+                    Text(text = appString(R.string.restart_deal))
                 }
                 TextButton(onClick = onNewGame) {
-                    Text(text = appString(R.string.new_game), color = theme.fluentBlue, fontWeight = FontWeight.Bold)
+                    Text(text = appString(R.string.new_game), fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -379,11 +369,9 @@ fun StreakResetConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0E3920),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFCFE8D7),
         title = {
             Text(text = appString(R.string.streak_reset_title), fontWeight = FontWeight.Bold)
         },
@@ -392,12 +380,12 @@ fun StreakResetConfirmDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(text = appString(R.string.confirm), color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold)
+                Text(text = appString(R.string.confirm), color = colors.error, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = appString(R.string.cancel), color = Color.White)
+                Text(text = appString(R.string.cancel))
             }
         },
     )
@@ -411,29 +399,29 @@ fun NewGameDialog(
     onRestartCurrentDeal: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF0E3920),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+            shape = RoundedCornerShape(28.dp),
+            color = colors.surfaceContainerHigh,
+            tonalElevation = 6.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                    .padding(22.dp),
             ) {
                 Text(
                     text = appString(R.string.new_game_dialog_title),
-                    color = Color.White,
+                    color = colors.onSurface,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = appString(R.string.new_game_dialog_subtitle),
-                    color = theme.textSecondary,
+                    color = colors.onSurfaceVariant,
                     fontSize = 13.sp,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -443,9 +431,9 @@ fun NewGameDialog(
                     val accent = diff.accentColor()
                     Surface(
                         onClick = { onSelectDifficulty(diff) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.Black.copy(alpha = 0.25f),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = colors.surfaceContainer,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
@@ -469,14 +457,14 @@ fun NewGameDialog(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = difficultyName(diff),
-                                    color = Color.White,
+                                    color = colors.onSurface,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
                             Text(
                                 text = appString(R.string.xp_with_streak_label, xp),
-                                color = theme.goldAccent,
+                                color = colors.primary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                             )
@@ -486,12 +474,10 @@ fun NewGameDialog(
 
                 if (hasActiveGame) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = onRestartCurrentDeal,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        shape = CircleShape,
                     ) {
                         Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -505,7 +491,7 @@ fun NewGameDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(text = appString(R.string.cancel), color = theme.textSecondary)
+                        Text(text = appString(R.string.cancel))
                     }
                 }
             }

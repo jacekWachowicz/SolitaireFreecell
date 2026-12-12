@@ -26,7 +26,7 @@ class SolitaireStorage(
 
     private object Keys {
         val PROFILE = stringPreferencesKey("player_profile_json")
-        val SETTINGS = stringPreferencesKey("app_settings_json")
+        val SETTINGS = stringPreferencesKey("app_settings_v2_json")
         val SAVED_GAME = stringPreferencesKey("saved_game_session_json")
     }
 

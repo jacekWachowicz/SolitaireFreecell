@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardColor
 import com.solitaire.freecell.domain.model.Rank
-import com.solitaire.freecell.ui.theme.LocalSolitaireTheme
+import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 
 const val CARD_ASPECT_RATIO = 5f / 7f
 
@@ -49,9 +52,9 @@ fun PlayingCardView(
     isHinted: Boolean = false,
     isDragging: Boolean = false,
 ) {
-    val theme = LocalSolitaireTheme.current
-    val suitColor = if (card.color == CardColor.RED) theme.cardRed else theme.cardBlack
-    val cornerRadius = 7.dp
+    val palette = LocalSolitaireCardPalette.current
+    val suitColor = if (card.color == CardColor.RED) palette.cardRed else palette.cardBlack
+    val cornerRadius = 9.dp
     val shape = RoundedCornerShape(cornerRadius)
 
     val hintAlpha by if (isHinted) {
@@ -66,17 +69,17 @@ fun PlayingCardView(
             label = "hintAlpha",
         )
     } else {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        remember { mutableFloatStateOf(0f) }
     }
 
     val borderStroke = when {
-        isSelected -> BorderStroke(2.2.dp, theme.selectionGlow)
-        isHinted -> BorderStroke(2.4.dp, theme.hintGlow.copy(alpha = hintAlpha))
-        else -> BorderStroke(1.dp, theme.cardBorder)
+        isSelected -> BorderStroke(2.4.dp, palette.selectionColor)
+        isHinted -> BorderStroke(2.4.dp, palette.hintColor.copy(alpha = hintAlpha))
+        else -> BorderStroke(1.dp, palette.cardBorder)
     }
 
     val elevation = when {
-        isDragging -> 12.dp
+        isDragging -> 14.dp
         isSelected -> 6.dp
         else -> 2.dp
     }
@@ -94,7 +97,7 @@ fun PlayingCardView(
                 .fillMaxSize()
                 .background(
                     brush = Brush.verticalGradient(
-                        colors = listOf(theme.cardFace, theme.cardFaceBottom),
+                        colors = listOf(palette.cardFace, palette.cardFaceBottom),
                     ),
                 ),
         ) {
@@ -105,7 +108,6 @@ fun PlayingCardView(
             val centerFontSize = (widthPx * 0.46f / density.density).coerceIn(16f, 40f).sp
             val isCourt = card.rank.value >= Rank.JACK.value
 
-            // Top high-legibility strip (crucial when overlapped in tableau)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -132,15 +134,14 @@ fun PlayingCardView(
                 )
             }
 
-            // Center emblem
             if (isCourt) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = maxHeight * 0.26f, bottom = 5.dp, start = 5.dp, end = 5.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .padding(top = maxHeight * 0.27f, bottom = 5.dp, start = 5.dp, end = 5.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(suitColor.copy(alpha = 0.08f))
-                        .border(0.75.dp, suitColor.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
+                        .border(0.75.dp, suitColor.copy(alpha = 0.3f), RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -171,18 +172,17 @@ fun PlayingCardView(
                 )
             }
 
-            // Selection / hint soft tint overlay
             if (isSelected) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(theme.selectionGlow.copy(alpha = 0.10f)),
+                        .background(palette.selectionColor.copy(alpha = 0.12f)),
                 )
             } else if (isHinted) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(theme.hintGlow.copy(alpha = 0.12f * hintAlpha)),
+                        .background(palette.hintColor.copy(alpha = 0.14f * hintAlpha)),
                 )
             }
         }
@@ -196,18 +196,18 @@ fun EmptySlotView(
     isDropTarget: Boolean = false,
     isHinted: Boolean = false,
     label: String? = null,
-    cornerRadius: Dp = 7.dp,
+    cornerRadius: Dp = 9.dp,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val palette = LocalSolitaireCardPalette.current
     val shape = RoundedCornerShape(cornerRadius)
-    val fillColor = if (isFoundation) theme.foundationFill else theme.slotFill
-    val baseBorder = if (isFoundation) theme.foundationBorder else theme.slotBorder
+    val fillColor = if (isFoundation) palette.foundationContainer else palette.slotContainer
+    val baseBorder = if (isFoundation) palette.foundationBorder else palette.slotBorder
     val borderColor = when {
-        isDropTarget -> theme.selectionGlow
-        isHinted -> theme.hintGlow
+        isDropTarget -> palette.selectionColor
+        isHinted -> palette.hintColor
         else -> baseBorder
     }
-    val borderWidth = if (isDropTarget || isHinted) 2.dp else 1.2.dp
+    val borderWidth = if (isDropTarget || isHinted) 2.2.dp else 1.dp
 
     Box(
         modifier = modifier
@@ -220,14 +220,14 @@ fun EmptySlotView(
         if (isFoundation) {
             Text(
                 text = label ?: "A",
-                color = theme.goldAccent.copy(alpha = 0.55f),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
             )
         } else if (label != null) {
             Text(
                 text = label,
-                color = Color.White.copy(alpha = 0.25f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )

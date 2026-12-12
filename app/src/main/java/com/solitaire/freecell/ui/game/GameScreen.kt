@@ -1,6 +1,10 @@
 package com.solitaire.freecell.ui.game
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,23 +28,28 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,9 +61,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -73,7 +84,6 @@ import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardLocation
 import com.solitaire.freecell.domain.model.GameState
-import com.solitaire.freecell.domain.model.Move
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
 import com.solitaire.freecell.ui.components.EmptySlotView
 import com.solitaire.freecell.ui.components.LevelBadge
@@ -82,7 +92,6 @@ import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.home.difficultyName
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.stats.formatElapsedTime
-import com.solitaire.freecell.ui.theme.LocalSolitaireTheme
 import kotlin.math.roundToInt
 
 private data class ActiveDragState(
@@ -107,6 +116,7 @@ fun GameScreen(
     onUndo: () -> Unit,
     onHint: () -> Unit,
     onAutoComplete: () -> Unit,
+    onToggleZenMode: () -> Unit,
     onOpenNewGameDialog: () -> Unit,
     onStartNextDeal: () -> Unit,
     onRestartDeal: () -> Unit,
@@ -115,12 +125,13 @@ fun GameScreen(
     onOpenSettings: () -> Unit,
 ) {
     val game = uiState.gameState ?: return
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
+    val isZenMode = uiState.settings.zenMode
 
     val slotBounds = remember { mutableStateMapOf<CardLocation, Rect>() }
     var activeDrag by remember { mutableStateOf<ActiveDragState?>(null) }
-    var rootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var menuExpanded by remember { mutableStateOf(false) }
 
     val currentGameState by rememberUpdatedState(game)
@@ -154,349 +165,139 @@ fun GameScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(theme.feltBrush())
+            .background(colors.background)
             .onGloballyPositioned { coords ->
-                rootOriginInRoot = coords.boundsInRoot().topLeft
+                overlayOriginInRoot = coords.boundsInRoot().topLeft
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClearSelection,
-            )
-            .safeDrawingPadding(),
+            ),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopCenter,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
         ) {
-            val isLandscape = maxWidth > maxHeight
-            val tableMaxWidth = if (isLandscape) (maxHeight * 1.95f).coerceAtMost(980.dp) else 680.dp
-            val horizontalPad = if (isLandscape) 8.dp else 6.dp
-
-            Column(
-                modifier = Modifier
-                    .widthIn(max = tableMaxWidth)
-                    .fillMaxSize()
-                    .padding(horizontal = horizontalPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                // Top HUD
-                if (isLandscape) {
-                    LandscapeTopHud(
-                        uiState = uiState,
-                        game = game,
-                        menuExpanded = menuExpanded,
-                        onMenuToggle = { menuExpanded = it },
-                        onNavigateHome = onNavigateHome,
-                        onNavigateStats = onNavigateStats,
-                        onOpenSettings = onOpenSettings,
-                        onUndo = onUndo,
-                        onHint = onHint,
-                        onOpenNewGameDialog = onOpenNewGameDialog,
-                    )
-                } else {
-                    PortraitTopHud(
-                        uiState = uiState,
-                        game = game,
-                        onNavigateHome = onNavigateHome,
-                    )
-                }
+                val isLandscape = maxWidth > maxHeight
+                val tableMaxWidth = if (isLandscape) (maxHeight * 1.95f).coerceAtMost(980.dp) else 680.dp
+                val horizontalPad = if (isLandscape) 8.dp else 6.dp
 
-                Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
-
-                // Playfield (Top cells + Tableau)
-                BoxWithConstraints(
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                        .widthIn(max = tableMaxWidth)
+                        .fillMaxSize()
+                        .padding(horizontal = horizontalPad),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val colGap = if (isLandscape) 6.dp else 4.dp
-                    val cardWidth = ((maxWidth - colGap * 7) / 8f).coerceAtLeast(24.dp)
-                    val cardHeight = cardWidth / CARD_ASPECT_RATIO
-                    val topRowBottomGap = if (isLandscape) 6.dp else 10.dp
-                    val availableTableauHeight = (maxHeight - cardHeight - topRowBottomGap).coerceAtLeast(cardHeight * 1.5f)
-                    val cardWidthPx = with(density) { cardWidth.toPx() }
-                    val cardHeightPx = with(density) { cardHeight.toPx() }
-
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        // Top Row: 4 FreeCells + 4 Foundations
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(colGap),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            for (fcIdx in 0 until GameState.FREE_CELL_COUNT) {
-                                val loc = CardLocation.FreeCell(fcIdx)
-                                val card = game.freeCells[fcIdx]
-                                val isHiddenByDrag = activeDrag?.from == loc
-                                val isSelected = uiState.selected?.from == loc
-                                val isHintSource = uiState.activeHint?.from == loc
-                                val isHintTarget = uiState.activeHint?.to == loc
-                                val isDropTarget = activeDrag?.hoveredTarget == loc
-
-                                Box(
-                                    modifier = Modifier
-                                        .width(cardWidth)
-                                        .height(cardHeight)
-                                        .onGloballyPositioned { coords ->
-                                            slotBounds[loc] = coords.boundsInRoot()
-                                        },
-                                ) {
-                                    EmptySlotView(
-                                        isFoundation = false,
-                                        isDropTarget = isDropTarget,
-                                        isHinted = isHintTarget,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = { onEmptySlotTapped(loc) },
-                                            ),
-                                    )
-                                    if (card != null && !isHiddenByDrag) {
-                                        DraggableCardContainer(
-                                            location = loc,
-                                            cardIndex = null,
-                                            card = card,
-                                            cardsProvider = { listOf(card) },
-                                            canDragProvider = { !currentIsBusy && !currentGameState.isWon },
-                                            cardWidthPx = cardWidthPx,
-                                            cardHeightPx = cardHeightPx,
-                                            overlapStepPx = 0f,
-                                            onTap = { currentOnCardTapped(loc, null) },
-                                            onDragStart = { start -> activeDrag = start },
-                                            onDragUpdate = { pointer ->
-                                                activeDrag?.let { current ->
-                                                    val topLeft = pointer - current.grabOffset
-                                                    val dragRect = Rect(
-                                                        left = topLeft.x,
-                                                        top = topLeft.y,
-                                                        right = topLeft.x + current.cardWidthPx,
-                                                        bottom = topLeft.y + current.cardHeightPx,
-                                                    )
-                                                    val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
-                                                    activeDrag = current.copy(
-                                                        pointerInRoot = pointer,
-                                                        hoveredTarget = target,
-                                                    )
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                activeDrag?.let { finished ->
-                                                    finished.hoveredTarget?.let { target ->
-                                                        currentOnCardDropped(finished.from, finished.cardIndex, target)
-                                                    }
-                                                }
-                                                activeDrag = null
-                                            },
-                                            onDragCancel = { activeDrag = null },
-                                        ) {
-                                            PlayingCardView(
-                                                card = card,
-                                                isSelected = isSelected,
-                                                isHinted = isHintSource,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            for (fIdx in 0 until GameState.FOUNDATION_COUNT) {
-                                val loc = CardLocation.Foundation(fIdx)
-                                val pile = game.foundations[fIdx]
-                                val topCard = pile.lastOrNull()
-                                val secondCard = if (pile.size >= 2) pile[pile.lastIndex - 1] else null
-                                val isHiddenByDrag = activeDrag?.from == loc
-                                val visibleTop = if (isHiddenByDrag) secondCard else topCard
-                                val isSelected = uiState.selected?.from == loc
-                                val isHintSource = uiState.activeHint?.from == loc
-                                val isHintTarget = uiState.activeHint?.to == loc
-                                val isDropTarget = activeDrag?.hoveredTarget == loc
-
-                                Box(
-                                    modifier = Modifier
-                                        .width(cardWidth)
-                                        .height(cardHeight)
-                                        .onGloballyPositioned { coords ->
-                                            slotBounds[loc] = coords.boundsInRoot()
-                                        },
-                                ) {
-                                    EmptySlotView(
-                                        isFoundation = true,
-                                        isDropTarget = isDropTarget,
-                                        isHinted = isHintTarget,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = { onEmptySlotTapped(loc) },
-                                            ),
-                                    )
-                                    if (visibleTop != null) {
-                                        DraggableCardContainer(
-                                            location = loc,
-                                            cardIndex = null,
-                                            card = visibleTop,
-                                            cardsProvider = { listOf(visibleTop) },
-                                            canDragProvider = {
-                                                !currentIsBusy && !currentGameState.isWon && !isHiddenByDrag
-                                            },
-                                            cardWidthPx = cardWidthPx,
-                                            cardHeightPx = cardHeightPx,
-                                            overlapStepPx = 0f,
-                                            onTap = { currentOnCardTapped(loc, null) },
-                                            onDragStart = { start -> activeDrag = start },
-                                            onDragUpdate = { pointer ->
-                                                activeDrag?.let { current ->
-                                                    val topLeft = pointer - current.grabOffset
-                                                    val dragRect = Rect(
-                                                        left = topLeft.x,
-                                                        top = topLeft.y,
-                                                        right = topLeft.x + current.cardWidthPx,
-                                                        bottom = topLeft.y + current.cardHeightPx,
-                                                    )
-                                                    val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
-                                                    activeDrag = current.copy(
-                                                        pointerInRoot = pointer,
-                                                        hoveredTarget = target,
-                                                    )
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                activeDrag?.let { finished ->
-                                                    finished.hoveredTarget?.let { target ->
-                                                        currentOnCardDropped(finished.from, finished.cardIndex, target)
-                                                    }
-                                                }
-                                                activeDrag = null
-                                            },
-                                            onDragCancel = { activeDrag = null },
-                                        ) {
-                                            PlayingCardView(
-                                                card = visibleTop,
-                                                isSelected = isSelected && !isHiddenByDrag,
-                                                isHinted = (isHintSource || isHintTarget) && !isHiddenByDrag,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                    // Top HUD (hidden smoothly in Zen Mode)
+                    AnimatedVisibility(
+                        visible = !isZenMode,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        if (isLandscape) {
+                            LandscapeTopHud(
+                                uiState = uiState,
+                                game = game,
+                                menuExpanded = menuExpanded,
+                                onMenuToggle = { menuExpanded = it },
+                                onNavigateHome = onNavigateHome,
+                                onNavigateStats = onNavigateStats,
+                                onOpenSettings = onOpenSettings,
+                                onToggleZenMode = onToggleZenMode,
+                                onUndo = onUndo,
+                                onHint = onHint,
+                                onOpenNewGameDialog = onOpenNewGameDialog,
+                            )
+                        } else {
+                            PortraitTopHud(
+                                uiState = uiState,
+                                game = game,
+                                onNavigateHome = onNavigateHome,
+                                onToggleZenMode = onToggleZenMode,
+                            )
                         }
+                    }
 
-                        Spacer(modifier = Modifier.height(topRowBottomGap))
+                    Spacer(modifier = Modifier.height(if (isZenMode) 8.dp else if (isLandscape) 4.dp else 8.dp))
 
-                        // Tableau: 8 Columns
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(colGap),
-                        ) {
-                            for (colIdx in 0 until GameState.TABLEAU_COLUMN_COUNT) {
-                                val loc = CardLocation.Tableau(colIdx)
-                                val columnCards = game.tableau[colIdx]
-                                val dragForThisColumn = activeDrag?.takeIf { it.from == loc }
-                                val dragStartIndex = dragForThisColumn?.cardIndex ?: Int.MAX_VALUE
+                    // Playfield (Top cells + Tableau)
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) {
+                        val colGap = if (isLandscape) 6.dp else 4.dp
+                        val cardWidth = ((maxWidth - colGap * 7) / 8f).coerceAtLeast(24.dp)
+                        val cardHeight = cardWidth / CARD_ASPECT_RATIO
+                        val topRowBottomGap = if (isLandscape) 6.dp else 10.dp
+                        val availableTableauHeight = (maxHeight - cardHeight - topRowBottomGap)
+                            .coerceAtLeast(cardHeight * 1.5f)
+                        val cardWidthPx = with(density) { cardWidth.toPx() }
+                        val cardHeightPx = with(density) { cardHeight.toPx() }
 
-                                val idealStep = if (isLandscape) {
-                                    (cardHeight * 0.27f).coerceIn(14.dp, 24.dp)
-                                } else {
-                                    (cardHeight * 0.30f).coerceIn(18.dp, 29.dp)
-                                }
-                                val step = if (columnCards.size <= 1) {
-                                    idealStep
-                                } else {
-                                    val maxStep = ((availableTableauHeight - cardHeight - 4.dp) / (columnCards.size - 1))
-                                        .coerceAtLeast(8.dp)
-                                    minOf(idealStep, maxStep)
-                                }
-                                val stepPx = with(density) { step.toPx() }
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Top Row: 4 FreeCells + 4 Foundations
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(colGap),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                for (fcIdx in 0 until GameState.FREE_CELL_COUNT) {
+                                    val loc = CardLocation.FreeCell(fcIdx)
+                                    val card = game.freeCells[fcIdx]
+                                    val isHiddenByDrag = activeDrag?.from == loc
+                                    val isSelected = uiState.selected?.from == loc
+                                    val isHintSource = uiState.activeHint?.from == loc
+                                    val isHintTarget = uiState.activeHint?.to == loc
+                                    val isDropTarget = activeDrag?.hoveredTarget == loc
 
-                                val isColumnDropTarget = activeDrag?.hoveredTarget == loc
-                                val isColumnHintTarget = uiState.activeHint?.to == loc
-
-                                Box(
-                                    modifier = Modifier
-                                        .width(cardWidth)
-                                        .fillMaxHeight()
-                                        .onGloballyPositioned { coords ->
-                                            slotBounds[loc] = coords.boundsInRoot()
-                                        }
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = { onEmptySlotTapped(loc) },
-                                        ),
-                                ) {
-                                    // Subtle column placeholder at top
-                                    EmptySlotView(
-                                        isFoundation = false,
-                                        isDropTarget = isColumnDropTarget && columnCards.isEmpty(),
-                                        isHinted = isColumnHintTarget && columnCards.isEmpty(),
+                                    Box(
                                         modifier = Modifier
                                             .width(cardWidth)
-                                            .height(cardHeight),
-                                    )
-
-                                    columnCards.forEachIndexed { idx, card ->
-                                        if (idx >= dragStartIndex) return@forEachIndexed
-
-                                        val isSelected = uiState.selected?.let { sel ->
-                                            sel.from == loc && (sel.cardIndex ?: columnCards.lastIndex) <= idx
-                                        } == true
-
-                                        val isHintedCard = uiState.activeHint?.let { hint ->
-                                            val sourceMatch = hint.from == loc &&
-                                                idx >= (columnCards.size - hint.cards.size)
-                                            val targetMatch = hint.to == loc && idx == columnCards.lastIndex
-                                            sourceMatch || targetMatch
-                                        } == true
-
-                                        val isDropGlowOnBottom = isColumnDropTarget && idx == columnCards.lastIndex
-
-                                        Box(
+                                            .height(cardHeight)
+                                            .onGloballyPositioned { coords ->
+                                                slotBounds[loc] = coords.boundsInRoot()
+                                            },
+                                    ) {
+                                        EmptySlotView(
+                                            isFoundation = false,
+                                            isDropTarget = isDropTarget,
+                                            isHinted = isHintTarget,
                                             modifier = Modifier
-                                                .offset(y = step * idx)
-                                                .width(cardWidth)
-                                                .height(cardHeight)
-                                                .zIndex(idx.toFloat()),
-                                        ) {
+                                                .fillMaxSize()
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    onClick = { onEmptySlotTapped(loc) },
+                                                ),
+                                        )
+                                        if (card != null) {
                                             DraggableCardContainer(
                                                 location = loc,
-                                                cardIndex = idx,
+                                                cardIndex = null,
                                                 card = card,
-                                                cardsProvider = {
-                                                    val latestCol = currentGameState.tableau.getOrNull(colIdx)
-                                                        ?: return@DraggableCardContainer null
-                                                    if (idx !in latestCol.indices) return@DraggableCardContainer null
-                                                    FreeCellRules.getMovableTailFromTableau(currentGameState, colIdx, idx)
-                                                },
-                                                canDragProvider = {
-                                                    if (currentIsBusy || currentGameState.isWon) {
-                                                        false
-                                                    } else {
-                                                        FreeCellRules.getMovableTailFromTableau(currentGameState, colIdx, idx) != null
-                                                    }
-                                                },
+                                                cardsProvider = { listOf(card) },
+                                                canDragProvider = { !currentIsBusy && !currentGameState.isWon },
                                                 cardWidthPx = cardWidthPx,
                                                 cardHeightPx = cardHeightPx,
-                                                overlapStepPx = stepPx,
-                                                onTap = { currentOnCardTapped(loc, idx) },
+                                                overlapStepPx = 0f,
+                                                onTap = { currentOnCardTapped(loc, null) },
                                                 onDragStart = { start -> activeDrag = start },
                                                 onDragUpdate = { pointer ->
                                                     activeDrag?.let { current ->
                                                         val topLeft = pointer - current.grabOffset
-                                                        val totalHeight = current.cardHeightPx +
-                                                            (current.cards.size - 1) * current.overlapStepPx
                                                         val dragRect = Rect(
                                                             left = topLeft.x,
                                                             top = topLeft.y,
                                                             right = topLeft.x + current.cardWidthPx,
-                                                            bottom = topLeft.y + totalHeight,
+                                                            bottom = topLeft.y + current.cardHeightPx,
                                                         )
                                                         val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
                                                         activeDrag = current.copy(
@@ -517,67 +318,329 @@ fun GameScreen(
                                             ) {
                                                 PlayingCardView(
                                                     card = card,
-                                                    isSelected = isSelected || isDropGlowOnBottom,
-                                                    isHinted = isHintedCard,
-                                                    modifier = Modifier.fillMaxSize(),
+                                                    isSelected = isSelected && !isHiddenByDrag,
+                                                    isHinted = isHintSource && !isHiddenByDrag,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .graphicsLayer {
+                                                            alpha = if (isHiddenByDrag) 0f else 1f
+                                                        },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                for (fIdx in 0 until GameState.FOUNDATION_COUNT) {
+                                    val loc = CardLocation.Foundation(fIdx)
+                                    val pile = game.foundations[fIdx]
+                                    val topCard = pile.lastOrNull()
+                                    val secondCard = if (pile.size >= 2) pile[pile.lastIndex - 1] else null
+                                    val isHiddenByDrag = activeDrag?.from == loc
+                                    val isSelected = uiState.selected?.from == loc
+                                    val isHintSource = uiState.activeHint?.from == loc
+                                    val isHintTarget = uiState.activeHint?.to == loc
+                                    val isDropTarget = activeDrag?.hoveredTarget == loc
+
+                                    Box(
+                                        modifier = Modifier
+                                            .width(cardWidth)
+                                            .height(cardHeight)
+                                            .onGloballyPositioned { coords ->
+                                                slotBounds[loc] = coords.boundsInRoot()
+                                            },
+                                    ) {
+                                        EmptySlotView(
+                                            isFoundation = true,
+                                            isDropTarget = isDropTarget,
+                                            isHinted = isHintTarget,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    onClick = { onEmptySlotTapped(loc) },
+                                                ),
+                                        )
+                                        if (isHiddenByDrag && secondCard != null) {
+                                            PlayingCardView(
+                                                card = secondCard,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                        if (topCard != null) {
+                                            DraggableCardContainer(
+                                                location = loc,
+                                                cardIndex = null,
+                                                card = topCard,
+                                                cardsProvider = { listOf(topCard) },
+                                                canDragProvider = {
+                                                    !currentIsBusy && !currentGameState.isWon
+                                                },
+                                                cardWidthPx = cardWidthPx,
+                                                cardHeightPx = cardHeightPx,
+                                                overlapStepPx = 0f,
+                                                onTap = { currentOnCardTapped(loc, null) },
+                                                onDragStart = { start -> activeDrag = start },
+                                                onDragUpdate = { pointer ->
+                                                    activeDrag?.let { current ->
+                                                        val topLeft = pointer - current.grabOffset
+                                                        val dragRect = Rect(
+                                                            left = topLeft.x,
+                                                            top = topLeft.y,
+                                                            right = topLeft.x + current.cardWidthPx,
+                                                            bottom = topLeft.y + current.cardHeightPx,
+                                                        )
+                                                        val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
+                                                        activeDrag = current.copy(
+                                                            pointerInRoot = pointer,
+                                                            hoveredTarget = target,
+                                                        )
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    activeDrag?.let { finished ->
+                                                        finished.hoveredTarget?.let { target ->
+                                                            currentOnCardDropped(finished.from, finished.cardIndex, target)
+                                                        }
+                                                    }
+                                                    activeDrag = null
+                                                },
+                                                onDragCancel = { activeDrag = null },
+                                            ) {
+                                                PlayingCardView(
+                                                    card = topCard,
+                                                    isSelected = isSelected && !isHiddenByDrag,
+                                                    isHinted = (isHintSource || isHintTarget) && !isHiddenByDrag,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .graphicsLayer {
+                                                            alpha = if (isHiddenByDrag) 0f else 1f
+                                                        },
                                                 )
                                             }
                                         }
                                     }
                                 }
                             }
+
+                            Spacer(modifier = Modifier.height(topRowBottomGap))
+
+                            // Tableau: 8 Columns
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(colGap),
+                            ) {
+                                for (colIdx in 0 until GameState.TABLEAU_COLUMN_COUNT) {
+                                    val loc = CardLocation.Tableau(colIdx)
+                                    val columnCards = game.tableau[colIdx]
+                                    val dragForThisColumn = activeDrag?.takeIf { it.from == loc }
+                                    val dragStartIndex = dragForThisColumn?.cardIndex ?: Int.MAX_VALUE
+
+                                    val idealStep = if (isLandscape) {
+                                        (cardHeight * 0.27f).coerceIn(14.dp, 24.dp)
+                                    } else {
+                                        (cardHeight * 0.30f).coerceIn(18.dp, 29.dp)
+                                    }
+                                    val step = if (columnCards.size <= 1) {
+                                        idealStep
+                                    } else {
+                                        val maxStep = ((availableTableauHeight - cardHeight - 4.dp) / (columnCards.size - 1))
+                                            .coerceAtLeast(8.dp)
+                                        minOf(idealStep, maxStep)
+                                    }
+                                    val stepPx = with(density) { step.toPx() }
+
+                                    val isColumnDropTarget = activeDrag?.hoveredTarget == loc
+                                    val isColumnHintTarget = uiState.activeHint?.to == loc
+
+                                    Box(
+                                        modifier = Modifier
+                                            .width(cardWidth)
+                                            .fillMaxHeight()
+                                            .onGloballyPositioned { coords ->
+                                                slotBounds[loc] = coords.boundsInRoot()
+                                            }
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = { onEmptySlotTapped(loc) },
+                                            ),
+                                    ) {
+                                        EmptySlotView(
+                                            isFoundation = false,
+                                            isDropTarget = isColumnDropTarget && columnCards.isEmpty(),
+                                            isHinted = isColumnHintTarget && columnCards.isEmpty(),
+                                            modifier = Modifier
+                                                .width(cardWidth)
+                                                .height(cardHeight),
+                                        )
+
+                                        columnCards.forEachIndexed { idx, card ->
+                                            val isCardHiddenByDrag = idx >= dragStartIndex
+
+                                            val isSelected = uiState.selected?.let { sel ->
+                                                sel.from == loc && (sel.cardIndex ?: columnCards.lastIndex) <= idx
+                                            } == true
+
+                                            val isHintedCard = uiState.activeHint?.let { hint ->
+                                                val sourceMatch = hint.from == loc &&
+                                                    idx >= (columnCards.size - hint.cards.size)
+                                                val targetMatch = hint.to == loc && idx == columnCards.lastIndex
+                                                sourceMatch || targetMatch
+                                            } == true
+
+                                            val isDropGlowOnBottom = isColumnDropTarget && idx == columnCards.lastIndex
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .offset(y = step * idx)
+                                                    .width(cardWidth)
+                                                    .height(cardHeight)
+                                                    .zIndex(idx.toFloat()),
+                                            ) {
+                                                DraggableCardContainer(
+                                                    location = loc,
+                                                    cardIndex = idx,
+                                                    card = card,
+                                                    cardsProvider = {
+                                                        val latestCol = currentGameState.tableau.getOrNull(colIdx)
+                                                            ?: return@DraggableCardContainer null
+                                                        if (idx !in latestCol.indices) return@DraggableCardContainer null
+                                                        FreeCellRules.getMovableTailFromTableau(currentGameState, colIdx, idx)
+                                                    },
+                                                    canDragProvider = {
+                                                        if (currentIsBusy || currentGameState.isWon) {
+                                                            false
+                                                        } else {
+                                                            FreeCellRules.getMovableTailFromTableau(currentGameState, colIdx, idx) != null
+                                                        }
+                                                    },
+                                                    cardWidthPx = cardWidthPx,
+                                                    cardHeightPx = cardHeightPx,
+                                                    overlapStepPx = stepPx,
+                                                    onTap = { currentOnCardTapped(loc, idx) },
+                                                    onDragStart = { start -> activeDrag = start },
+                                                    onDragUpdate = { pointer ->
+                                                        activeDrag?.let { current ->
+                                                            val topLeft = pointer - current.grabOffset
+                                                            val dragRect = Rect(
+                                                                left = topLeft.x,
+                                                                top = topLeft.y,
+                                                                right = topLeft.x + current.cardWidthPx,
+                                                                bottom = topLeft.y + current.cardHeightPx,
+                                                            )
+                                                            val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
+                                                            activeDrag = current.copy(
+                                                                pointerInRoot = pointer,
+                                                                hoveredTarget = target,
+                                                            )
+                                                        }
+                                                    },
+                                                    onDragEnd = {
+                                                        activeDrag?.let { finished ->
+                                                            finished.hoveredTarget?.let { target ->
+                                                                currentOnCardDropped(finished.from, finished.cardIndex, target)
+                                                            }
+                                                        }
+                                                        activeDrag = null
+                                                    },
+                                                    onDragCancel = { activeDrag = null },
+                                                ) {
+                                                    PlayingCardView(
+                                                        card = card,
+                                                        isSelected = (isSelected || isDropGlowOnBottom) && !isCardHiddenByDrag,
+                                                        isHinted = isHintedCard && !isCardHiddenByDrag,
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .graphicsLayer {
+                                                                alpha = if (isCardHiddenByDrag) 0f else 1f
+                                                            },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Optional Auto-Complete Pill (OFF by default; enabled in settings)
+                        if (
+                            uiState.settings.showAutoCompleteButton &&
+                            uiState.canAutoComplete &&
+                            !uiState.isAutoCompleting &&
+                            !game.isWon
+                        ) {
+                            Button(
+                                onClick = onAutoComplete,
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = appString(R.string.auto_complete),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                            }
                         }
                     }
 
-                    // Floating Auto-Complete Pill
-                    if (uiState.canAutoComplete && !uiState.isAutoCompleting && !game.isWon) {
-                        Button(
-                            onClick = onAutoComplete,
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = theme.goldAccent,
-                                contentColor = Color(0xFF0E2416),
-                            ),
-                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.7f)),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = appString(R.string.auto_complete),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp,
-                            )
-                        }
+                    // Bottom Action Bar in Portrait (hidden in Zen Mode)
+                    AnimatedVisibility(
+                        visible = !isLandscape && !isZenMode,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        PortraitBottomBar(
+                            canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
+                            menuExpanded = menuExpanded,
+                            onMenuToggle = { menuExpanded = it },
+                            onNewGame = onOpenNewGameDialog,
+                            onHint = onHint,
+                            onUndo = onUndo,
+                            onNavigateHome = onNavigateHome,
+                            onNavigateStats = onNavigateStats,
+                            onOpenSettings = onOpenSettings,
+                        )
                     }
                 }
+            }
 
-                // Bottom Action Bar in Portrait
-                if (!isLandscape) {
-                    PortraitBottomBar(
-                        canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
-                        menuExpanded = menuExpanded,
-                        onMenuToggle = { menuExpanded = it },
-                        onNewGame = onOpenNewGameDialog,
-                        onHint = onHint,
-                        onUndo = onUndo,
-                        onNavigateHome = onNavigateHome,
-                        onNavigateStats = onNavigateStats,
-                        onOpenSettings = onOpenSettings,
+            // Discreet Exit Zen Mode Button
+            if (isZenMode) {
+                FilledTonalIconButton(
+                    onClick = onToggleZenMode,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = colors.surfaceContainerHigh,
+                        contentColor = colors.onSurface,
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp)
+                        .alpha(0.55f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FullscreenExit,
+                        contentDescription = appString(R.string.exit_zen_mode),
                     )
                 }
             }
         }
 
-        // Dragging Card Stack Overlay
+        // Dragging Card Stack Overlay (positioned directly in unpadded root overlay)
         activeDrag?.let { drag ->
-            val topLeftLocal = drag.pointerInRoot - drag.grabOffset - rootOriginInRoot
+            val topLeftLocal = drag.pointerInRoot - drag.grabOffset - overlayOriginInRoot
             val cardWidthDp = with(density) { drag.cardWidthPx.toDp() }
             val cardHeightDp = with(density) { drag.cardHeightPx.toDp() }
             val stepDp = with(density) { drag.overlapStepPx.toDp() }
@@ -589,6 +652,10 @@ fun GameScreen(
                             x = topLeftLocal.x.roundToInt(),
                             y = topLeftLocal.y.roundToInt(),
                         )
+                    }
+                    .graphicsLayer {
+                        scaleX = 1.04f
+                        scaleY = 1.04f
                     }
                     .zIndex(100f),
             ) {
@@ -610,10 +677,10 @@ fun GameScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.5f)),
+                    .background(colors.scrim.copy(alpha = 0.45f)),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = theme.goldAccent)
+                CircularProgressIndicator(color = colors.primary)
             }
         }
     }
@@ -686,7 +753,7 @@ private fun DraggableCardContainer(
                         return@awaitEachGesture
                     }
 
-                    val layoutCoords = coords ?: return@awaitEachGesture
+                    val layoutCoords = coords?.takeIf { it.isAttached } ?: return@awaitEachGesture
                     if (!latestCanDrag()) {
                         latestOnTap()
                         return@awaitEachGesture
@@ -715,7 +782,8 @@ private fun DraggableCardContainer(
 
                     val completed = drag(slopResult.id) { change ->
                         change.consume()
-                        val updatedPointer = layoutCoords.localToRoot(change.position)
+                        val attachedCoords = coords?.takeIf { it.isAttached } ?: return@drag
+                        val updatedPointer = attachedCoords.localToRoot(change.position)
                         latestOnDragUpdate(updatedPointer)
                     }
                     if (completed) {
@@ -735,19 +803,20 @@ private fun PortraitTopHud(
     uiState: MainUiState,
     game: GameState,
     onNavigateHome: () -> Unit,
+    onToggleZenMode: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = theme.hudSurface,
-        border = BorderStroke(1.dp, theme.hudBorder),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainerLow,
+        tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -759,19 +828,19 @@ private fun PortraitTopHud(
                 ) {
                     IconButton(
                         onClick = onNavigateHome,
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Home,
                             contentDescription = appString(R.string.home),
-                            tint = Color.White,
+                            tint = colors.onSurface,
                             modifier = Modifier.size(20.dp),
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "${difficultyName(game.difficulty)} · #${game.dealNumber}",
-                        color = Color.White,
+                        color = colors.onSurface,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -792,6 +861,17 @@ private fun PortraitTopHud(
                         streak = uiState.profile.globalCurrentStreak,
                         multiplier = multiplier,
                     )
+                    IconButton(
+                        onClick = onToggleZenMode,
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fullscreen,
+                            contentDescription = appString(R.string.zen_mode),
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
                 }
             }
 
@@ -819,17 +899,18 @@ private fun LandscapeTopHud(
     onNavigateHome: () -> Unit,
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
+    onToggleZenMode: () -> Unit,
     onUndo: () -> Unit,
     onHint: () -> Unit,
     onOpenNewGameDialog: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = theme.hudSurface,
-        border = BorderStroke(1.dp, theme.hudBorder),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainerLow,
+        tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp),
@@ -846,11 +927,11 @@ private fun LandscapeTopHud(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 IconButton(onClick = onNavigateHome, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.Home, contentDescription = appString(R.string.home), tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Home, contentDescription = appString(R.string.home), tint = colors.onSurface, modifier = Modifier.size(18.dp))
                 }
                 Text(
                     text = "${difficultyName(game.difficulty)} #${game.dealNumber}",
-                    color = Color.White,
+                    color = colors.onSurface,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -885,7 +966,7 @@ private fun LandscapeTopHud(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Undo,
                         contentDescription = appString(R.string.undo),
-                        tint = if (uiState.undoStack.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.35f),
+                        tint = if (uiState.undoStack.isNotEmpty()) colors.onSurface else colors.onSurface.copy(alpha = 0.35f),
                         modifier = Modifier.size(19.dp),
                     )
                 }
@@ -893,7 +974,7 @@ private fun LandscapeTopHud(
                     Icon(
                         imageVector = Icons.Rounded.Lightbulb,
                         contentDescription = appString(R.string.hint),
-                        tint = theme.goldAccent,
+                        tint = colors.primary,
                         modifier = Modifier.size(19.dp),
                     )
                 }
@@ -901,7 +982,15 @@ private fun LandscapeTopHud(
                     Icon(
                         imageVector = Icons.Rounded.AddCircleOutline,
                         contentDescription = appString(R.string.new_game),
-                        tint = Color.White,
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                IconButton(onClick = onToggleZenMode, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Fullscreen,
+                        contentDescription = appString(R.string.zen_mode),
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(19.dp),
                     )
                 }
@@ -910,7 +999,7 @@ private fun LandscapeTopHud(
                         Icon(
                             imageVector = Icons.Rounded.Menu,
                             contentDescription = appString(R.string.menu),
-                            tint = Color.White,
+                            tint = colors.onSurface,
                             modifier = Modifier.size(19.dp),
                         )
                     }
@@ -939,11 +1028,11 @@ private fun PortraitBottomBar(
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = theme.hudSurface,
-        border = BorderStroke(1.dp, theme.hudBorder),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surfaceContainerLow,
+        tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
@@ -963,7 +1052,7 @@ private fun PortraitBottomBar(
             BottomActionButton(
                 icon = Icons.Rounded.Lightbulb,
                 label = appString(R.string.hint),
-                tint = theme.goldAccent,
+                tint = colors.primary,
                 onClick = onHint,
             )
             BottomActionButton(
@@ -995,10 +1084,10 @@ private fun BottomActionButton(
     icon: ImageVector,
     label: String,
     enabled: Boolean = true,
-    tint: Color = Color.White,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
-    val effectiveTint = if (enabled) tint else Color.White.copy(alpha = 0.35f)
+    val effectiveTint = if (enabled) tint else tint.copy(alpha = 0.35f)
     Column(
         modifier = Modifier
             .clickable(enabled = enabled, onClick = onClick)
@@ -1032,27 +1121,26 @@ private fun GameOverflowMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0E3920),
     ) {
         DropdownMenuItem(
-            text = { Text(appString(R.string.stats), color = Color.White) },
-            leadingIcon = { Icon(Icons.Rounded.BarChart, contentDescription = null, tint = Color.White) },
+            text = { Text(appString(R.string.stats)) },
+            leadingIcon = { Icon(Icons.Rounded.BarChart, contentDescription = null) },
             onClick = {
                 onDismiss()
                 onNavigateStats()
             },
         )
         DropdownMenuItem(
-            text = { Text(appString(R.string.settings), color = Color.White) },
-            leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White) },
+            text = { Text(appString(R.string.settings)) },
+            leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
             onClick = {
                 onDismiss()
                 onOpenSettings()
             },
         )
         DropdownMenuItem(
-            text = { Text(appString(R.string.home), color = Color.White) },
-            leadingIcon = { Icon(Icons.Rounded.Home, contentDescription = null, tint = Color.White) },
+            text = { Text(appString(R.string.home)) },
+            leadingIcon = { Icon(Icons.Rounded.Home, contentDescription = null) },
             onClick = {
                 onDismiss()
                 onNavigateHome()
@@ -1063,15 +1151,16 @@ private fun GameOverflowMenu(
 
 @Composable
 private fun HudMetric(label: String, value: String) {
+    val colors = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = "$label: ",
-            color = Color(0xFFCFE8D7),
+            color = colors.onSurfaceVariant,
             fontSize = 11.sp,
         )
         Text(
             text = value,
-            color = Color.White,
+            color = colors.onSurface,
             fontSize = 12.sp,
             fontWeight = FontWeight.ExtraBold,
         )

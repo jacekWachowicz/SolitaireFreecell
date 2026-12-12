@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,16 +35,16 @@ import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerTier
 import com.solitaire.freecell.ui.i18n.appString
-import com.solitaire.freecell.ui.theme.LocalSolitaireTheme
+import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 import java.util.Locale
 
 fun PlayerTier.color(): Color = when (this) {
     PlayerTier.BRONZE -> Color(0xFFCD7F32)
-    PlayerTier.SILVER -> Color(0xFFC0C9D4)
-    PlayerTier.GOLD -> Color(0xFFF5C542)
-    PlayerTier.PLATINUM -> Color(0xFF56CCF2)
-    PlayerTier.DIAMOND -> Color(0xFFB388FF)
-    PlayerTier.LEGEND -> Color(0xFF2EE59D)
+    PlayerTier.SILVER -> Color(0xFF9AA5B4)
+    PlayerTier.GOLD -> Color(0xFFE5A91A)
+    PlayerTier.PLATINUM -> Color(0xFF2EA3D0)
+    PlayerTier.DIAMOND -> Color(0xFF8C62E6)
+    PlayerTier.LEGEND -> Color(0xFF17A572)
 }
 
 @Composable
@@ -73,52 +75,54 @@ fun LevelBadge(
 ) {
     val tierColor = tier.color()
     if (compact) {
-        Row(
-            modifier = modifier
-                .clip(RoundedCornerShape(50))
-                .background(tierColor.copy(alpha = 0.22f))
-                .border(1.dp, tierColor.copy(alpha = 0.7f), RoundedCornerShape(50))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        Surface(
+            modifier = modifier,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Star,
-                contentDescription = null,
-                tint = tierColor,
-                modifier = Modifier.size(13.dp),
-            )
-            Text(
-                text = appString(R.string.level_short, level),
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Star,
+                    contentDescription = null,
+                    tint = tierColor,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = appString(R.string.level_short, level),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     } else {
         Box(
             modifier = modifier
-                .size(52.dp)
+                .size(54.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(tierColor, tierColor.copy(alpha = 0.55f)),
+                        colors = listOf(tierColor, tierColor.copy(alpha = 0.72f)),
                     ),
                 )
-                .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = level.toString(),
-                    color = Color(0xFF0A1D12),
+                    color = Color.White,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = 20.sp,
                 )
                 Text(
                     text = "LVL",
-                    color = Color(0xFF0A1D12),
+                    color = Color.White.copy(alpha = 0.9f),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 9.sp,
@@ -134,7 +138,7 @@ fun XpProgressBar(
     modifier: Modifier = Modifier,
     animatedFraction: Float = progress.progressFraction,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -143,7 +147,7 @@ fun XpProgressBar(
         ) {
             Text(
                 text = "${appString(R.string.level_label, progress.level)} · ${tierLabel(progress.tier)}",
-                color = theme.textPrimary,
+                color = colors.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -153,7 +157,7 @@ fun XpProgressBar(
                     progress.currentLevelXp,
                     progress.xpRequiredForNextLevel,
                 ),
-                color = theme.goldAccent,
+                color = colors.primary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -164,19 +168,14 @@ fun XpProgressBar(
                 .fillMaxWidth()
                 .height(10.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Color.Black.copy(alpha = 0.35f))
-                .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50)),
+                .background(colors.surfaceContainerHighest),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animatedFraction.coerceIn(0f, 1f))
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(50))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(Color(0xFFE5A100), theme.goldAccent),
-                        ),
-                    ),
+                    .background(colors.primary),
             )
         }
     }
@@ -189,39 +188,42 @@ fun StreakPill(
     modifier: Modifier = Modifier,
 ) {
     val active = streak > 0
-    val bgColor = if (active) Color(0x3DF59E0B) else Color(0x26FFFFFF)
-    val borderColor = if (active) Color(0xB3F5C542) else Color(0x33FFFFFF)
-    val iconColor = if (active) Color(0xFFFFA726) else Color(0x99FFFFFF)
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalSolitaireCardPalette.current
+    val bgColor = if (active) colors.tertiaryContainer else colors.surfaceContainerHigh
+    val contentColor = if (active) colors.onTertiaryContainer else colors.onSurfaceVariant
 
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = bgColor,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.LocalFireDepartment,
-            contentDescription = null,
-            tint = iconColor,
-            modifier = Modifier.size(14.dp),
-        )
-        Spacer(modifier = Modifier.width(3.dp))
-        Text(
-            text = streak.toString(),
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        if (multiplier > 1.0) {
-            Spacer(modifier = Modifier.width(4.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.LocalFireDepartment,
+                contentDescription = null,
+                tint = if (active) palette.xpGold else colors.onSurfaceVariant,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(modifier = Modifier.width(3.dp))
             Text(
-                text = "· ${formatMultiplier(multiplier)} XP",
-                color = Color(0xFFF5C542),
+                text = streak.toString(),
+                color = contentColor,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             )
+            if (multiplier > 1.0) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "· ${formatMultiplier(multiplier)} XP",
+                    color = contentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }

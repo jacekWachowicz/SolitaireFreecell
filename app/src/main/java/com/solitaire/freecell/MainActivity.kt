@@ -1,5 +1,6 @@
 package com.solitaire.freecell
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -8,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -23,6 +25,7 @@ import com.solitaire.freecell.ui.home.HomeScreen
 import com.solitaire.freecell.ui.i18n.ProvideAppLocale
 import com.solitaire.freecell.ui.stats.StatsScreen
 import com.solitaire.freecell.ui.theme.FreeCellSolitaireTheme
+import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -36,10 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,11 +60,31 @@ class MainActivity : ComponentActivity() {
             }
 
             BackHandler(enabled = uiState.currentScreen != AppScreen.HOME) {
-                viewModel.navigateToHome()
+                if (uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode) {
+                    viewModel.setZenMode(false)
+                } else {
+                    viewModel.navigateToHome()
+                }
             }
 
             ProvideAppLocale(language = uiState.settings.language) {
-                FreeCellSolitaireTheme(themeId = uiState.settings.selectedThemeId) {
+                FreeCellSolitaireTheme(
+                    themeMode = uiState.settings.themeMode,
+                    useDynamicColor = uiState.settings.useDynamicColor,
+                ) {
+                    val isDarkTheme = LocalIsDarkTheme.current
+                    SideEffect {
+                        val barStyle = if (isDarkTheme) {
+                            SystemBarStyle.dark(Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                        }
+                        enableEdgeToEdge(
+                            statusBarStyle = barStyle,
+                            navigationBarStyle = barStyle,
+                        )
+                    }
+
                     when (uiState.currentScreen) {
                         AppScreen.HOME -> HomeScreen(
                             profile = uiState.profile,
@@ -86,6 +106,7 @@ class MainActivity : ComponentActivity() {
                             onUndo = viewModel::undo,
                             onHint = viewModel::requestHint,
                             onAutoComplete = viewModel::triggerAutoComplete,
+                            onToggleZenMode = viewModel::toggleZenMode,
                             onOpenNewGameDialog = viewModel::openNewGameDialog,
                             onStartNextDeal = {
                                 val diff = uiState.gameState?.difficulty ?: return@GameScreen
@@ -127,8 +148,12 @@ class MainActivity : ComponentActivity() {
                         SettingsDialog(
                             settings = uiState.settings,
                             onLanguageSelected = viewModel::updateLanguage,
+                            onThemeModeSelected = viewModel::updateThemeMode,
+                            onDynamicColorChanged = viewModel::updateUseDynamicColor,
+                            onZenModeChanged = viewModel::setZenMode,
                             onAutoSafeMoveChanged = viewModel::updateAutoSafeMove,
                             onSingleTapMoveChanged = viewModel::updateSingleTapMove,
+                            onShowAutoCompleteButtonChanged = viewModel::updateShowAutoCompleteButton,
                             onShowTimerAndScoreChanged = viewModel::updateShowTimerAndScore,
                             onDismiss = viewModel::closeSettings,
                         )

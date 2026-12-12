@@ -104,7 +104,19 @@
     <string name="settings_single_tap_move">Inteligentny ruch jednym dotknięciem</string>
     <string name="settings_single_tap_move_desc">Pojedyncze dotknięcie karty przenosi ją w najlepsze dozwolone miejsce</string>
     <string name="settings_show_timer_score">Pokazuj czas i wynik</string>
+    <string name="settings_auto_complete_button">Przycisk Auto-dokończ</string>
+    <string name="settings_auto_complete_button_desc">Pokazuj przycisk automatycznego kończenia ułożonej planszy</string>
+    <string name="zen_mode">Tryb Zen</string>
+    <string name="zen_mode_desc">Ukryj czas, wynik i menu podczas gry</string>
+    <string name="exit_zen_mode">Wyjdź z trybu Zen</string>
     <string name="settings_appearance">Wygląd</string>
+    <string name="settings_theme_mode">Motyw kolorystyczny</string>
+    <string name="theme_mode_system">Systemowy</string>
+    <string name="theme_mode_light">Jasny</string>
+    <string name="theme_mode_dark">Ciemny</string>
+    <string name="settings_dynamic_color">Kolory dynamiczne (Material You)</string>
+    <string name="settings_dynamic_color_desc">Dopasuj kolory aplikacji do tapety telefonu</string>
     <string name="settings_table_theme">Motyw stołu</string>
     <string name="theme_classic_green">Klasyczny Szmaragd</string>
+    <string name="theme_material_you">Material You</string>
 </resources>

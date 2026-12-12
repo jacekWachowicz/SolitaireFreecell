@@ -23,10 +23,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,7 +51,6 @@ import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.formatMultiplier
 import com.solitaire.freecell.ui.home.difficultyName
 import com.solitaire.freecell.ui.i18n.appString
-import com.solitaire.freecell.ui.theme.LocalSolitaireTheme
 
 fun formatElapsedTime(seconds: Long): String {
     val mins = seconds / 60
@@ -67,14 +65,14 @@ fun StatsScreen(
     onBack: () -> Unit,
     onResetStats: () -> Unit,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     var selectedDifficulty by remember { mutableStateOf<Difficulty?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(theme.feltBrush())
+            .background(colors.background)
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -83,41 +81,33 @@ fun StatsScreen(
                 .widthIn(max = 840.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = theme.hudSurface,
-                    border = BorderStroke(1.dp, theme.hudBorder),
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = appString(R.string.back),
-                            tint = Color.White,
-                        )
-                    }
+                FilledTonalIconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = appString(R.string.back),
+                    )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = appString(R.string.stats),
-                    color = Color.White,
+                    color = colors.onBackground,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Overview Progression Card
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = theme.cardPanelSurface,
-                border = BorderStroke(1.dp, theme.hudBorder),
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surfaceContainerLow,
+                tonalElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -129,7 +119,7 @@ fun StatsScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = appString(R.string.total_xp_label, profile.totalXp),
-                                color = theme.textSecondary,
+                                color = colors.onSurfaceVariant,
                                 fontSize = 12.sp,
                             )
                         }
@@ -139,30 +129,38 @@ fun StatsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Filter Chips
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StatFilterChip(
-                    label = appString(R.string.stats_all),
+                FilterChip(
                     selected = selectedDifficulty == null,
                     onClick = { selectedDifficulty = null },
+                    label = {
+                        Text(
+                            text = appString(R.string.stats_all),
+                            fontWeight = if (selectedDifficulty == null) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
                 )
                 Difficulty.entries.forEach { diff ->
-                    StatFilterChip(
-                        label = difficultyName(diff),
+                    FilterChip(
                         selected = selectedDifficulty == diff,
                         onClick = { selectedDifficulty = diff },
+                        label = {
+                            Text(
+                                text = difficultyName(diff),
+                                fontWeight = if (selectedDifficulty == diff) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        },
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Computed stats for selected tab
             val diff = selectedDifficulty
             if (diff == null) {
                 val bestTime = Difficulty.entries
@@ -207,9 +205,9 @@ fun StatsScreen(
             OutlinedButton(
                 onClick = { showResetConfirm = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Color(0x99EF5350)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFCDD2)),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.65f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
             ) {
                 Icon(imageVector = Icons.Rounded.DeleteOutline, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -223,9 +221,6 @@ fun StatsScreen(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            containerColor = Color(0xFF0E3920),
-            titleContentColor = Color.White,
-            textContentColor = Color(0xFFCFE8D7),
             title = { Text(appString(R.string.reset_stats_confirm_title), fontWeight = FontWeight.Bold) },
             text = { Text(appString(R.string.reset_stats_confirm_message)) },
             confirmButton = {
@@ -237,49 +232,18 @@ fun StatsScreen(
                 ) {
                     Text(
                         text = appString(R.string.confirm),
-                        color = Color(0xFFFF8A80),
+                        color = colors.error,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirm = false }) {
-                    Text(text = appString(R.string.cancel), color = Color.White)
+                    Text(text = appString(R.string.cancel))
                 }
             },
         )
     }
-}
-
-@Composable
-private fun StatFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val theme = LocalSolitaireTheme.current
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Text(
-                text = label,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            )
-        },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = theme.hudSurface,
-            labelColor = Color.White.copy(alpha = 0.85f),
-            selectedContainerColor = theme.fluentBlue,
-            selectedLabelColor = Color.White,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = theme.hudBorder,
-            selectedBorderColor = Color.White.copy(alpha = 0.6f),
-        ),
-    )
 }
 
 @Composable
@@ -340,12 +304,12 @@ private fun StatTile(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    val theme = LocalSolitaireTheme.current
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = theme.cardPanelSurface,
-        border = BorderStroke(1.dp, theme.hudBorder),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surfaceContainerLow,
+        tonalElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
@@ -353,14 +317,14 @@ private fun StatTile(
         ) {
             Text(
                 text = value,
-                color = theme.goldAccent,
+                color = colors.primary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = label,
-                color = theme.textSecondary,
+                color = colors.onSurfaceVariant,
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
                 maxLines = 2,
