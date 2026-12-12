@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -116,9 +114,9 @@ fun PlayingCardView(
     )
 
     val targetBorderWidth = when {
-        isSelected || isDropTarget || isHinted -> 2.5.dp
-        isOnFoundation -> 2.2.dp
-        else -> 1.dp
+        isSelected || isDropTarget || isHinted -> 1.8.dp
+        isOnFoundation -> 1.8.dp
+        else -> 0.8.dp
     }
     val borderWidth by animateDpAsState(
         targetValue = targetBorderWidth,
@@ -136,128 +134,122 @@ fun PlayingCardView(
         label = "cardElevation",
     )
 
-    Surface(
+    BoxWithConstraints(
         modifier = modifier
             .aspectRatio(CARD_ASPECT_RATIO)
-            .shadow(elevation = elevation, shape = shape, clip = false),
-        shape = shape,
-        border = BorderStroke(borderWidth, borderColor),
-        color = Color.Transparent,
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(palette.cardFace, palette.cardFaceBottom),
-                    ),
+            .shadow(elevation = elevation, shape = shape, clip = false)
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(palette.cardFace, palette.cardFaceBottom),
                 ),
-        ) {
-            val density = LocalDensity.current
-            val widthPx = with(density) { maxWidth.toPx() }
-            val rankFontSize = (widthPx * 0.24f / density.density).coerceIn(10f, 20f).sp
-            val smallSuitFontSize = (widthPx * 0.22f / density.density).coerceIn(9f, 18f).sp
-            val centerFontSize = (widthPx * 0.44f / density.density).coerceIn(15f, 38f).sp
+            )
+            .border(width = borderWidth, color = borderColor, shape = shape),
+    ) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }
+        val rankFontSize = (widthPx * 0.22f / density.density).coerceIn(9.5f, 17f).sp
+        val smallSuitFontSize = (widthPx * 0.20f / density.density).coerceIn(9f, 15.5f).sp
+        val centerFontSize = (widthPx * 0.42f / density.density).coerceIn(14f, 36f).sp
 
-            // Top high-legibility strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                    .align(Alignment.TopCenter),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = card.rank.label,
-                    color = suitColor,
-                    fontSize = rankFontSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = rankFontSize,
-                    maxLines = 1,
-                )
+        // Top high-legibility strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 5.5.dp, vertical = 3.5.dp)
+                .align(Alignment.TopCenter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = card.rank.label,
+                color = suitColor,
+                fontSize = rankFontSize,
+                fontWeight = FontWeight.ExtraBold,
+                lineHeight = rankFontSize,
+                maxLines = 1,
+            )
+            Text(
+                text = card.suit.symbol,
+                color = suitColor,
+                fontSize = smallSuitFontSize,
+                fontWeight = FontWeight.Bold,
+                lineHeight = smallSuitFontSize,
+                maxLines = 1,
+            )
+        }
+
+        // Center emblem (clean royal vector emblems for J/Q/K without any inner box)
+        when (card.rank) {
+            Rank.KING, Rank.QUEEN, Rank.JACK -> {
+                val emblemSize = maxWidth * 0.44f
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = maxHeight * 0.16f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    RoyalEmblemCanvas(
+                        rank = card.rank,
+                        color = suitColor,
+                        accentColor = palette.xpGold,
+                        modifier = Modifier.size(emblemSize),
+                    )
+                    Spacer(modifier = Modifier.height(1.dp))
+                    Text(
+                        text = card.suit.symbol,
+                        color = suitColor,
+                        fontSize = (centerFontSize.value * 0.72f).sp,
+                        lineHeight = (centerFontSize.value * 0.72f).sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            Rank.ACE -> {
                 Text(
                     text = card.suit.symbol,
                     color = suitColor,
-                    fontSize = smallSuitFontSize,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = smallSuitFontSize,
-                    maxLines = 1,
+                    fontSize = (centerFontSize.value * 1.15f).sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = maxHeight * 0.14f),
                 )
             }
+            else -> {
+                Text(
+                    text = card.suit.symbol,
+                    color = suitColor,
+                    fontSize = centerFontSize,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = maxHeight * 0.16f),
+                )
+            }
+        }
 
-            // Center emblem (clean royal vector emblems for J/Q/K without any inner box)
-            when (card.rank) {
-                Rank.KING, Rank.QUEEN, Rank.JACK -> {
-                    val emblemSize = maxWidth * 0.44f
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(top = maxHeight * 0.14f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        RoyalEmblemCanvas(
-                            rank = card.rank,
-                            color = suitColor,
-                            accentColor = palette.xpGold,
-                            modifier = Modifier.size(emblemSize),
-                        )
-                        Spacer(modifier = Modifier.height(1.dp))
-                        Text(
-                            text = card.suit.symbol,
-                            color = suitColor,
-                            fontSize = (centerFontSize.value * 0.72f).sp,
-                            lineHeight = (centerFontSize.value * 0.72f).sp,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-                Rank.ACE -> {
-                    Text(
-                        text = card.suit.symbol,
-                        color = suitColor,
-                        fontSize = (centerFontSize.value * 1.15f).sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(top = maxHeight * 0.12f),
-                    )
-                }
-                else -> {
-                    Text(
-                        text = card.suit.symbol,
-                        color = suitColor,
-                        fontSize = centerFontSize,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(top = maxHeight * 0.14f),
-                    )
-                }
-            }
-
-            // Smooth fade overlays for selection / drop target / hint
-            if (selectionAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(palette.selectionBlue.copy(alpha = 0.14f * selectionAlpha)),
-                )
-            }
-            if (dropAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(palette.dropTargetColor.copy(alpha = 0.16f * dropAlpha)),
-                )
-            }
-            if (hintAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(palette.hintColor.copy(alpha = 0.18f * hintAlpha)),
-                )
-            }
+        // Smooth fade overlays for selection / drop target / hint
+        if (selectionAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.selectionBlue.copy(alpha = 0.12f * selectionAlpha)),
+            )
+        }
+        if (dropAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.dropTargetColor.copy(alpha = 0.14f * dropAlpha)),
+            )
+        }
+        if (hintAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.hintColor.copy(alpha = 0.16f * hintAlpha)),
+            )
         }
     }
 }

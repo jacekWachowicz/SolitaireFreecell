@@ -111,6 +111,7 @@ private data class ActiveDragState(
     val cards: List<Card>,
     val sourceTopLeftInRoot: Offset,
     val grabOffset: Offset,
+    val nudgeOffsetPx: Offset,
     val pointerInRoot: Offset,
     val cardWidthPx: Float,
     val cardHeightPx: Float,
@@ -163,6 +164,8 @@ fun GameScreen(
     var nextDragId by remember { mutableLongStateOf(1L) }
     var processedAnimationId by remember { mutableLongStateOf(0L) }
     var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    var rootWidthPx by remember { mutableStateOf(1080f) }
+    var currentDragVisualTopLeftInRoot by remember { mutableStateOf<Offset?>(null) }
     var lastCardWidthPx by remember { mutableStateOf(120f) }
     var lastCardHeightPx by remember { mutableStateOf(168f) }
     var lastOverlapStepPx by remember { mutableStateOf(36f) }
@@ -286,8 +289,43 @@ fun GameScreen(
         return bestTarget
     }
 
+    fun startActiveDrag(start: ActiveDragState) {
+        onClearSelection()
+        val cardCenterX = start.sourceTopLeftInRoot.x + start.cardWidthPx / 2f
+        val isLeftHalf = cardCenterX < (overlayOriginInRoot.x + rootWidthPx / 2f)
+        val nudge = Offset(
+            x = if (isLeftHalf) start.cardWidthPx * 0.22f else -start.cardWidthPx * 0.22f,
+            y = -start.cardHeightPx * 0.12f,
+        )
+        val initial = start.copy(
+            dragId = nextDragId++,
+            nudgeOffsetPx = nudge,
+        )
+        currentDragVisualTopLeftInRoot = initial.pointerInRoot - initial.grabOffset
+        activeDrag = initial
+    }
+
+    fun updateActiveDrag(pointer: Offset) {
+        activeDrag?.let { current ->
+            val visualTopLeft = (pointer - current.grabOffset) + current.nudgeOffsetPx
+            val dragRect = Rect(
+                left = visualTopLeft.x,
+                top = visualTopLeft.y,
+                right = visualTopLeft.x + current.cardWidthPx,
+                bottom = visualTopLeft.y + current.cardHeightPx,
+            )
+            val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
+            activeDrag = current.copy(
+                pointerInRoot = pointer,
+                hoveredTarget = target,
+            )
+        }
+    }
+
     fun handleDragFinished(finished: ActiveDragState) {
-        val releaseTopLeft = finished.pointerInRoot - finished.grabOffset
+        val releaseTopLeft = currentDragVisualTopLeftInRoot
+            ?: ((finished.pointerInRoot - finished.grabOffset) + finished.nudgeOffsetPx)
+        currentDragVisualTopLeftInRoot = null
         val target = finished.hoveredTarget
         if (target != null && FreeCellRules.canMove(currentGameState, finished.from, finished.cardIndex, target)) {
             val destTopLeft = destinationTopLeftInRoot(currentGameState, target)
@@ -327,6 +365,7 @@ fun GameScreen(
             .background(palette.tableBrush())
             .onGloballyPositioned { coords ->
                 overlayOriginInRoot = coords.boundsInRoot().topLeft
+                rootWidthPx = coords.size.width.toFloat()
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -393,11 +432,19 @@ fun GameScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter,
                     ) {
                         val colGap = if (isLandscape) 6.dp else 4.dp
                         val centerDividerGap = if (isLandscape) 12.dp else 10.dp
-                        val cardWidth = ((maxWidth - colGap * 6 - centerDividerGap) / 8f).coerceAtLeast(24.dp)
+                        val widthBasedCardWidth = ((maxWidth - colGap * 6 - centerDividerGap) / 8f).coerceAtLeast(24.dp)
+                        val cardWidth = if (isLandscape) {
+                            val maxLandscapeCardH = (maxHeight * 0.27f).coerceIn(56.dp, 106.dp)
+                            minOf(widthBasedCardWidth, maxLandscapeCardH * CARD_ASPECT_RATIO)
+                        } else {
+                            widthBasedCardWidth
+                        }
                         val cardHeight = cardWidth / CARD_ASPECT_RATIO
+                        val boardWidth = cardWidth * 8 + colGap * 6 + centerDividerGap
                         val topDividerSpace = if (isLandscape) 10.dp else 14.dp
                         val availableTableauHeight = (maxHeight - cardHeight - topDividerSpace)
                             .coerceAtLeast(cardHeight * 1.5f)
@@ -406,7 +453,11 @@ fun GameScreen(
                         lastCardWidthPx = cardWidthPx
                         lastCardHeightPx = cardHeightPx
 
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .width(boardWidth)
+                                .fillMaxHeight(),
+                        ) {
                             // Top Row: 4 FreeCells | divider | 4 Foundations
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -455,32 +506,13 @@ fun GameScreen(
                                                     card = card,
                                                     cardsProvider = { listOf(card) },
                                                     canDragProvider = { !currentIsBusy && !currentGameState.isWon },
-                                                    cardWidthPx = cardWidthPx,
-                                                    cardHeightPx = cardHeightPx,
                                                     overlapStepPx = 0f,
                                                     onPositioned = { topLeft ->
                                                         cardPositionsInRoot[card.id] = topLeft
                                                     },
                                                     onTap = { currentOnCardTapped(loc, null) },
-                                                    onDragStart = { start ->
-                                                        activeDrag = start.copy(dragId = nextDragId++)
-                                                    },
-                                                    onDragUpdate = { pointer ->
-                                                        activeDrag?.let { current ->
-                                                            val topLeft = pointer - current.grabOffset
-                                                            val dragRect = Rect(
-                                                                left = topLeft.x,
-                                                                top = topLeft.y,
-                                                                right = topLeft.x + current.cardWidthPx,
-                                                                bottom = topLeft.y + current.cardHeightPx,
-                                                            )
-                                                            val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
-                                                            activeDrag = current.copy(
-                                                                pointerInRoot = pointer,
-                                                                hoveredTarget = target,
-                                                            )
-                                                        }
-                                                    },
+                                                    onDragStart = ::startActiveDrag,
+                                                    onDragUpdate = ::updateActiveDrag,
                                                     onDragEnd = {
                                                         activeDrag?.let(::handleDragFinished)
                                                         activeDrag = null
@@ -575,32 +607,13 @@ fun GameScreen(
                                                     card = topCard,
                                                     cardsProvider = { listOf(topCard) },
                                                     canDragProvider = { false },
-                                                    cardWidthPx = cardWidthPx,
-                                                    cardHeightPx = cardHeightPx,
                                                     overlapStepPx = 0f,
                                                     onPositioned = { topLeft ->
                                                         cardPositionsInRoot[topCard.id] = topLeft
                                                     },
                                                     onTap = { currentOnCardTapped(loc, null) },
-                                                    onDragStart = { start ->
-                                                        activeDrag = start.copy(dragId = nextDragId++)
-                                                    },
-                                                    onDragUpdate = { pointer ->
-                                                        activeDrag?.let { current ->
-                                                            val topLeft = pointer - current.grabOffset
-                                                            val dragRect = Rect(
-                                                                left = topLeft.x,
-                                                                top = topLeft.y,
-                                                                right = topLeft.x + current.cardWidthPx,
-                                                                bottom = topLeft.y + current.cardHeightPx,
-                                                            )
-                                                            val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
-                                                            activeDrag = current.copy(
-                                                                pointerInRoot = pointer,
-                                                                hoveredTarget = target,
-                                                            )
-                                                        }
-                                                    },
+                                                    onDragStart = ::startActiveDrag,
+                                                    onDragUpdate = ::updateActiveDrag,
                                                     onDragEnd = {
                                                         activeDrag?.let(::handleDragFinished)
                                                         activeDrag = null
@@ -652,15 +665,16 @@ fun GameScreen(
                                     val dragStartIndex = dragForThisColumn?.cardIndex ?: Int.MAX_VALUE
 
                                     val idealStep = if (isLandscape) {
-                                        (cardHeight * 0.27f).coerceIn(14.dp, 24.dp)
+                                        (cardHeight * 0.31f).coerceIn(16.dp, 26.dp)
                                     } else {
                                         (cardHeight * 0.30f).coerceIn(18.dp, 29.dp)
                                     }
                                     val step = if (columnCards.size <= 1) {
                                         idealStep
                                     } else {
+                                        val minStep = if (isLandscape) 11.dp else 8.dp
                                         val maxStep = ((availableTableauHeight - cardHeight - 4.dp) / (columnCards.size - 1))
-                                            .coerceAtLeast(8.dp)
+                                            .coerceAtLeast(minStep)
                                         minOf(idealStep, maxStep)
                                     }
                                     val stepPx = with(density) { step.toPx() }
@@ -734,32 +748,13 @@ fun GameScreen(
                                                             FreeCellRules.getMovableTailFromTableau(currentGameState, colIdx, idx) != null
                                                         }
                                                     },
-                                                    cardWidthPx = cardWidthPx,
-                                                    cardHeightPx = cardHeightPx,
                                                     overlapStepPx = stepPx,
                                                     onPositioned = { topLeft ->
                                                         cardPositionsInRoot[card.id] = topLeft
                                                     },
                                                     onTap = { currentOnCardTapped(loc, idx) },
-                                                    onDragStart = { start ->
-                                                        activeDrag = start.copy(dragId = nextDragId++)
-                                                    },
-                                                    onDragUpdate = { pointer ->
-                                                        activeDrag?.let { current ->
-                                                            val topLeft = pointer - current.grabOffset
-                                                            val dragRect = Rect(
-                                                                left = topLeft.x,
-                                                                top = topLeft.y,
-                                                                right = topLeft.x + current.cardWidthPx,
-                                                                bottom = topLeft.y + current.cardHeightPx,
-                                                            )
-                                                            val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
-                                                            activeDrag = current.copy(
-                                                                pointerInRoot = pointer,
-                                                                hoveredTarget = target,
-                                                            )
-                                                        }
-                                                    },
+                                                    onDragStart = ::startActiveDrag,
+                                                    onDragUpdate = ::updateActiveDrag,
                                                     onDragEnd = {
                                                         activeDrag?.let(::handleDragFinished)
                                                         activeDrag = null
@@ -874,23 +869,21 @@ fun GameScreen(
             }
         }
 
-        // Active Dragging Card Stack Overlay with smooth pickup interpolation
+        // Active Dragging Card Stack Overlay: 1:1 pointer tracking + smooth lift scale & thumb-avoidance nudge
         activeDrag?.let { drag ->
-            val pickupProgress = remember(drag.dragId) { Animatable(0f) }
+            val liftProgress = remember(drag.dragId) { Animatable(0f) }
             LaunchedEffect(drag.dragId) {
-                pickupProgress.animateTo(
+                liftProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 85, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
                 )
             }
 
-            val targetTopLeft = drag.pointerInRoot - drag.grabOffset
-            val interpolatedTopLeft = lerp(
-                start = drag.sourceTopLeftInRoot,
-                stop = targetTopLeft,
-                fraction = pickupProgress.value,
-            ) - overlayOriginInRoot
-            val scale = 1f + 0.045f * pickupProgress.value
+            val visualTopLeftInRoot = (drag.pointerInRoot - drag.grabOffset) +
+                (drag.nudgeOffsetPx * liftProgress.value)
+            currentDragVisualTopLeftInRoot = visualTopLeftInRoot
+            val localTopLeft = visualTopLeftInRoot - overlayOriginInRoot
+            val scale = 1f + 0.07f * liftProgress.value
 
             val cardWidthDp = with(density) { drag.cardWidthPx.toDp() }
             val cardHeightDp = with(density) { drag.cardHeightPx.toDp() }
@@ -900,8 +893,8 @@ fun GameScreen(
                 modifier = Modifier
                     .offset {
                         IntOffset(
-                            x = interpolatedTopLeft.x.roundToInt(),
-                            y = interpolatedTopLeft.y.roundToInt(),
+                            x = localTopLeft.x.roundToInt(),
+                            y = localTopLeft.y.roundToInt(),
                         )
                     }
                     .graphicsLayer {
@@ -1028,8 +1021,6 @@ private fun DraggableCardContainer(
     card: Card,
     cardsProvider: () -> List<Card>?,
     canDragProvider: () -> Boolean,
-    cardWidthPx: Float,
-    cardHeightPx: Float,
     overlapStepPx: Float,
     onPositioned: (Offset) -> Unit,
     onTap: () -> Unit,
@@ -1042,6 +1033,7 @@ private fun DraggableCardContainer(
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestCardsProvider by rememberUpdatedState(cardsProvider)
     val latestCanDrag by rememberUpdatedState(canDragProvider)
+    val latestOverlapStepPx by rememberUpdatedState(overlapStepPx)
     val latestOnTap by rememberUpdatedState(onTap)
     val latestOnDragStart by rememberUpdatedState(onDragStart)
     val latestOnDragUpdate by rememberUpdatedState(onDragUpdate)
@@ -1061,7 +1053,7 @@ private fun DraggableCardContainer(
                     down.consume()
                     val initialCoords = coords?.takeIf { it.isAttached }
                     val downPointerInRoot = initialCoords?.localToRoot(down.position)
-                    val touchSlop = viewConfiguration.touchSlop
+                    val dragThreshold = viewConfiguration.touchSlop * 0.55f
 
                     while (true) {
                         val event = awaitPointerEvent()
@@ -1073,14 +1065,17 @@ private fun DraggableCardContainer(
                         }
 
                         val distance = (change.position - down.position).getDistance()
-                        if (distance > touchSlop) {
+                        if (distance > dragThreshold) {
                             val layoutCoords = coords?.takeIf { it.isAttached }
                             val canDragNow = layoutCoords != null && latestCanDrag()
                             val movingCards = if (canDragNow) latestCardsProvider() else null
 
                             if (canDragNow && !movingCards.isNullOrEmpty()) {
                                 change.consume()
-                                val cardTopLeftInRoot = layoutCoords!!.boundsInRoot().topLeft
+                                val liveBounds = layoutCoords!!.boundsInRoot()
+                                val cardTopLeftInRoot = liveBounds.topLeft
+                                val liveWidthPx = layoutCoords.size.width.toFloat()
+                                val liveHeightPx = layoutCoords.size.height.toFloat()
                                 val pointerInRoot = layoutCoords.localToRoot(change.position)
                                 val anchorDownPointer = downPointerInRoot ?: pointerInRoot
                                 val grabOffset = anchorDownPointer - cardTopLeftInRoot
@@ -1093,10 +1088,11 @@ private fun DraggableCardContainer(
                                         cards = movingCards,
                                         sourceTopLeftInRoot = cardTopLeftInRoot,
                                         grabOffset = grabOffset,
+                                        nudgeOffsetPx = Offset.Zero,
                                         pointerInRoot = pointerInRoot,
-                                        cardWidthPx = cardWidthPx,
-                                        cardHeightPx = cardHeightPx,
-                                        overlapStepPx = overlapStepPx,
+                                        cardWidthPx = liveWidthPx,
+                                        cardHeightPx = liveHeightPx,
+                                        overlapStepPx = latestOverlapStepPx,
                                         hoveredTarget = null,
                                     ),
                                 )
@@ -1120,7 +1116,7 @@ private fun DraggableCardContainer(
                                     val upChange = upEvent.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                                     upChange.consume()
                                     if (!upChange.pressed) {
-                                        if ((upChange.position - down.position).getDistance() <= touchSlop * 2f) {
+                                        if ((upChange.position - down.position).getDistance() <= viewConfiguration.touchSlop * 2f) {
                                             latestOnTap()
                                         }
                                         return@awaitEachGesture

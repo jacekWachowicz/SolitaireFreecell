@@ -231,12 +231,13 @@ class FreeCellRulesTest {
             Card(Suit.CLUBS, Rank.FOUR),
         )
         // 1 empty free cell, 0 empty columns -> max movable = 2 cards!
-        // Col 1 has 7♦ (can accept 6♠ if 3 movable) AND 6♠ (can accept 5♥ for 2 cards!).
+        // Even with NO tableau 7 on the board, tapping 6♠ clamps to 2 movable cards (5♥, 4♣),
+        // tapping 5♥ selects (5♥, 4♣), tapping 4♣ selects (4♣), tapping above 6♠ returns null.
         val clampedState = emptyState(
             freeCells = listOf(null, Card(Suit.SPADES, Rank.KING), Card(Suit.HEARTS, Rank.KING), Card(Suit.DIAMONDS, Rank.KING)),
             tableau = listOf(
                 listOf(Card(Suit.DIAMONDS, Rank.TEN)) + seq,
-                listOf(Card(Suit.SPADES, Rank.SIX)), // accepts 5♥ (2 cards: 5♥->4♣)
+                listOf(Card(Suit.SPADES, Rank.TEN)),
                 listOf(Card(Suit.CLUBS, Rank.NINE)),
                 listOf(Card(Suit.HEARTS, Rank.NINE)),
                 listOf(Card(Suit.SPADES, Rank.NINE)),
@@ -246,23 +247,30 @@ class FreeCellRulesTest {
             ),
         )
 
-        // Tapping 6♠ (index 1, 3 cards) clamps cleanly to 2 cards (5♥, 4♣) because col 1 has 6♠ and capacity is 2!
         val clamped = FreeCellRules.resolveTapSelection(clampedState, CardLocation.Tableau(0), 1)
         assertNotNull(clamped)
         assertEquals(2, clamped!!.first)
         assertEquals(listOf(Card(Suit.HEARTS, Rank.FIVE), Card(Suit.CLUBS, Rank.FOUR)), clamped.second)
 
-        // With 2 free cells -> capacity 3; tapping 6♠ onto col with 7♦ selects all 3 cards!
+        // With 2 free cells -> capacity 3: tapping 6♠ selects all 3 EVEN with only FreeCells open!
         val fullCapacityState = clampedState.copy(
             freeCells = listOf(null, null, Card(Suit.HEARTS, Rank.KING), Card(Suit.DIAMONDS, Rank.KING)),
-            tableau = clampedState.tableau.mapIndexed { idx, col ->
-                if (idx == 1) listOf(Card(Suit.DIAMONDS, Rank.SEVEN)) else col
-            },
         )
         val full = FreeCellRules.resolveTapSelection(fullCapacityState, CardLocation.Tableau(0), 1)
         assertNotNull(full)
         assertEquals(1, full!!.first)
         assertEquals(seq, full.second)
+
+        // Tapping 5♥ selects (5♥, 4♣); tapping 4♣ selects only (4♣)
+        val mid = FreeCellRules.resolveTapSelection(fullCapacityState, CardLocation.Tableau(0), 2)
+        assertNotNull(mid)
+        assertEquals(2, mid!!.first)
+        assertEquals(listOf(Card(Suit.HEARTS, Rank.FIVE), Card(Suit.CLUBS, Rank.FOUR)), mid.second)
+
+        val tip = FreeCellRules.resolveTapSelection(fullCapacityState, CardLocation.Tableau(0), 3)
+        assertNotNull(tip)
+        assertEquals(3, tip!!.first)
+        assertEquals(listOf(Card(Suit.CLUBS, Rank.FOUR)), tip.second)
 
         // Buried non-sequence card (10♦ at index 0) cannot be selected
         assertNull(FreeCellRules.resolveTapSelection(fullCapacityState, CardLocation.Tableau(0), 0))
