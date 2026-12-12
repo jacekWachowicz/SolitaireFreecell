@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -61,9 +60,11 @@ import androidx.compose.ui.unit.sp
 import com.solitaire.freecell.R
 import com.solitaire.freecell.data.SavedGameSession
 import com.solitaire.freecell.domain.engine.XpCalculator
+import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
+import com.solitaire.freecell.ui.components.CardShuffleLoadingOverlay
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
@@ -101,6 +102,8 @@ fun HomeScreen(
     levelProgress: LevelProgress,
     savedGame: SavedGameSession?,
     isGeneratingDeal: Boolean,
+    shufflingPreviewCards: List<Card> = emptyList(),
+    shuffleTick: Int = 0,
     onContinueGame: () -> Unit,
     onStartGame: (Difficulty) -> Unit,
     onOpenStats: () -> Unit,
@@ -455,36 +458,10 @@ fun HomeScreen(
             }
 
             if (isGeneratingDeal) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(colors.scrim.copy(alpha = 0.45f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = colors.surfaceContainerHigh,
-                        tonalElevation = 6.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(
-                                color = colors.primary,
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 3.dp,
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = appString(R.string.preparing_deal),
-                                color = colors.onSurface,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
+                CardShuffleLoadingOverlay(
+                    previewCards = shufflingPreviewCards,
+                    shuffleTick = shuffleTick,
+                )
             }
         }
     }

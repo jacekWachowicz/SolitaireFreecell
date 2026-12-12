@@ -97,6 +97,7 @@ import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardLocation
 import com.solitaire.freecell.domain.model.GameState
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
+import com.solitaire.freecell.ui.components.CardShuffleLoadingOverlay
 import com.solitaire.freecell.ui.components.EmptySlotView
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.PlayingCardView
@@ -137,6 +138,7 @@ private data class CardFlightAnimation(
 @Composable
 fun GameScreen(
     uiState: MainUiState,
+    zenRevealProgress: Float = 0f,
     onCardTapped: (CardLocation, Int?) -> Unit,
     onEmptySlotTapped: (CardLocation) -> Unit,
     onCardDropped: (CardLocation, Int?, CardLocation) -> Boolean,
@@ -363,15 +365,23 @@ fun GameScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                val isLandscape = maxWidth > maxHeight
+                val isLandscape = maxWidth > maxHeight && maxWidth >= 560.dp
+                val isCompactHeight = !isLandscape && maxHeight < 520.dp
                 val tableMaxWidth = if (isLandscape) (maxHeight * 1.95f).coerceAtMost(980.dp) else 680.dp
-                val horizontalPad = if (isLandscape) 8.dp else 6.dp
+                val horizontalPad = if (isLandscape) 10.dp else 6.dp
+                val hudWrapperModifier = if (isLandscape) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                } else {
+                    Modifier
+                        .widthIn(max = tableMaxWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad)
+                }
 
                 Column(
-                    modifier = Modifier
-                        .widthIn(max = tableMaxWidth)
-                        .fillMaxSize()
-                        .padding(horizontal = horizontalPad),
+                    modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // Top HUD (hidden smoothly in Zen Mode)
@@ -379,6 +389,7 @@ fun GameScreen(
                         visible = !isZenMode,
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically(),
+                        modifier = hudWrapperModifier,
                     ) {
                         if (isLandscape) {
                             LandscapeTopHud(
@@ -390,7 +401,6 @@ fun GameScreen(
                                 onNavigateHome = onNavigateHome,
                                 onNavigateStats = onNavigateStats,
                                 onOpenSettings = onOpenSettings,
-                                onToggleZenMode = onToggleZenMode,
                                 onUndo = onUndo,
                                 onHint = onHint,
                                 onOpenNewGameDialog = onOpenNewGameDialog,
@@ -399,6 +409,7 @@ fun GameScreen(
                             PortraitTopHud(
                                 uiState = uiState,
                                 game = game,
+                                compact = isCompactHeight,
                                 showHintPenalty = showHintPenaltyBadge,
                                 onNavigateHome = onNavigateHome,
                                 onToggleZenMode = onToggleZenMode,
@@ -406,27 +417,43 @@ fun GameScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(if (isZenMode) 8.dp else if (isLandscape) 4.dp else 8.dp))
+                    Spacer(
+                        modifier = Modifier.height(
+                            when {
+                                isZenMode -> 8.dp
+                                isLandscape -> 4.dp
+                                isCompactHeight -> 4.dp
+                                else -> 8.dp
+                            },
+                        ),
+                    )
 
                     // Playfield (Top cells + Tableau)
                     BoxWithConstraints(
                         modifier = Modifier
+                            .widthIn(max = tableMaxWidth)
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPad),
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         val colGap = if (isLandscape) 6.dp else 4.dp
                         val centerDividerGap = if (isLandscape) 12.dp else 10.dp
                         val widthBasedCardWidth = ((maxWidth - colGap * 6 - centerDividerGap) / 8f).coerceAtLeast(24.dp)
-                        val cardWidth = if (isLandscape) {
-                            val maxLandscapeCardH = (maxHeight * 0.27f).coerceIn(56.dp, 106.dp)
-                            minOf(widthBasedCardWidth, maxLandscapeCardH * CARD_ASPECT_RATIO)
-                        } else {
-                            widthBasedCardWidth
+                        val cardWidth = when {
+                            isLandscape -> {
+                                val maxLandscapeCardH = (maxHeight * 0.27f).coerceIn(56.dp, 106.dp)
+                                minOf(widthBasedCardWidth, maxLandscapeCardH * CARD_ASPECT_RATIO)
+                            }
+                            isCompactHeight -> {
+                                val maxSplitCardH = (maxHeight * 0.28f).coerceIn(50.dp, 120.dp)
+                                minOf(widthBasedCardWidth, maxSplitCardH * CARD_ASPECT_RATIO)
+                            }
+                            else -> widthBasedCardWidth
                         }
                         val cardHeight = cardWidth / CARD_ASPECT_RATIO
                         val boardWidth = cardWidth * 8 + colGap * 6 + centerDividerGap
-                        val topDividerSpace = if (isLandscape) 10.dp else 14.dp
+                        val topDividerSpace = if (isLandscape || isCompactHeight) 8.dp else 14.dp
                         val availableTableauHeight = (maxHeight - cardHeight - topDividerSpace)
                             .coerceAtLeast(cardHeight * 1.5f)
                         val cardWidthPx = with(density) { cardWidth.toPx() }
@@ -801,14 +828,16 @@ fun GameScreen(
                         }
                     }
 
-                    // Bottom Action Bar in Portrait (hidden in Zen Mode)
+                    // Bottom Action Bar in Portrait (hidden in Zen Mode; icon-only in compact split screen)
                     AnimatedVisibility(
                         visible = !isLandscape && !isZenMode,
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically(),
+                        modifier = hudWrapperModifier,
                     ) {
                         PortraitBottomBar(
                             canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
+                            showLabels = !isCompactHeight,
                             menuExpanded = menuExpanded,
                             onMenuToggle = { menuExpanded = it },
                             onNewGame = onOpenNewGameDialog,
@@ -820,25 +849,103 @@ fun GameScreen(
                         )
                     }
                 }
-            }
 
-            // Discreet Exit Zen Mode Button
-            if (isZenMode) {
-                FilledTonalIconButton(
-                    onClick = onToggleZenMode,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.surfaceContainerHigh,
-                        contentColor = colors.onSurface,
-                    ),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(12.dp)
-                        .alpha(0.55f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.FullscreenExit,
-                        contentDescription = appString(R.string.exit_zen_mode),
-                    )
+                // Live Predictive Back HUD Reveal while dragging out of Zen Mode
+                if (isZenMode && zenRevealProgress > 0.001f) {
+                    Box(
+                        modifier = hudWrapperModifier
+                            .align(Alignment.TopCenter)
+                            .graphicsLayer {
+                                alpha = zenRevealProgress
+                                translationY = -(1f - zenRevealProgress) * with(density) { 48.dp.toPx() }
+                            },
+                    ) {
+                        if (isLandscape) {
+                            LandscapeTopHud(
+                                uiState = uiState,
+                                game = game,
+                                showHintPenalty = showHintPenaltyBadge,
+                                menuExpanded = false,
+                                onMenuToggle = {},
+                                onNavigateHome = onNavigateHome,
+                                onNavigateStats = onNavigateStats,
+                                onOpenSettings = onOpenSettings,
+                                onUndo = onUndo,
+                                onHint = onHint,
+                                onOpenNewGameDialog = onOpenNewGameDialog,
+                            )
+                        } else {
+                            PortraitTopHud(
+                                uiState = uiState,
+                                game = game,
+                                compact = isCompactHeight,
+                                showHintPenalty = showHintPenaltyBadge,
+                                onNavigateHome = onNavigateHome,
+                                onToggleZenMode = onToggleZenMode,
+                            )
+                        }
+                    }
+
+                    if (!isLandscape) {
+                        Box(
+                            modifier = hudWrapperModifier
+                                .align(Alignment.BottomCenter)
+                                .graphicsLayer {
+                                    alpha = zenRevealProgress
+                                    translationY = (1f - zenRevealProgress) * with(density) { 56.dp.toPx() }
+                                },
+                        ) {
+                            PortraitBottomBar(
+                                canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
+                                showLabels = !isCompactHeight,
+                                menuExpanded = false,
+                                onMenuToggle = {},
+                                onNewGame = onOpenNewGameDialog,
+                                onHint = onHint,
+                                onUndo = onUndo,
+                                onNavigateHome = onNavigateHome,
+                                onNavigateStats = onNavigateStats,
+                                onOpenSettings = onOpenSettings,
+                            )
+                        }
+                    }
+                }
+
+                // Landscape Enter Zen Mode button (bottom-right) or Discreet Exit Zen Mode button
+                if (isZenMode) {
+                    FilledTonalIconButton(
+                        onClick = onToggleZenMode,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = colors.surfaceContainerHigh,
+                            contentColor = colors.onSurface,
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp)
+                            .alpha(0.55f * (1f - zenRevealProgress)),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FullscreenExit,
+                            contentDescription = appString(R.string.exit_zen_mode),
+                        )
+                    }
+                } else if (isLandscape) {
+                    FilledTonalIconButton(
+                        onClick = onToggleZenMode,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = colors.surfaceContainerHigh,
+                            contentColor = colors.onSurface,
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp)
+                            .alpha(0.75f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fullscreen,
+                            contentDescription = appString(R.string.zen_mode),
+                        )
+                    }
                 }
             }
         }
@@ -918,14 +1025,11 @@ fun GameScreen(
         }
 
         if (uiState.isGeneratingDeal) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.scrim.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = colors.primary)
-            }
+            CardShuffleLoadingOverlay(
+                previewCards = uiState.shufflingPreviewCards,
+                shuffleTick = uiState.shuffleTick,
+                modifier = Modifier.zIndex(200f),
+            )
         }
         }
     }
@@ -1127,6 +1231,7 @@ private fun DraggableCardContainer(
 private fun PortraitTopHud(
     uiState: MainUiState,
     game: GameState,
+    compact: Boolean,
     showHintPenalty: Boolean,
     onNavigateHome: () -> Unit,
     onToggleZenMode: () -> Unit,
@@ -1135,14 +1240,19 @@ private fun PortraitTopHud(
     val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
         color = colors.surfaceContainerLow,
         tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp),
+            .padding(top = if (compact) 3.dp else 6.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = 10.dp,
+                vertical = if (compact) 4.dp else 8.dp,
+            ),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1212,7 +1322,7 @@ private fun PortraitTopHud(
             }
 
             if (uiState.settings.showTimerAndScore) {
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(if (compact) 2.dp else 5.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceAround,
@@ -1251,7 +1361,6 @@ private fun LandscapeTopHud(
     onNavigateHome: () -> Unit,
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
-    onToggleZenMode: () -> Unit,
     onUndo: () -> Unit,
     onHint: () -> Unit,
     onOpenNewGameDialog: () -> Unit,
@@ -1270,22 +1379,29 @@ private fun LandscapeTopHud(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 IconButton(onClick = onNavigateHome, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.Home, contentDescription = appString(R.string.home), tint = colors.onSurface, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.Home,
+                        contentDescription = appString(R.string.home),
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
                 Text(
                     text = "${difficultyName(game.difficulty)} #${game.dealNumber}",
                     color = colors.onSurface,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 LevelBadge(
                     level = uiState.levelProgress.level,
@@ -1300,7 +1416,7 @@ private fun LandscapeTopHud(
 
             if (uiState.settings.showTimerAndScore) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HudMetric(appString(R.string.score_label), game.score.toString())
@@ -1325,7 +1441,7 @@ private fun LandscapeTopHud(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 IconButton(
                     onClick = onUndo,
@@ -1355,14 +1471,6 @@ private fun LandscapeTopHud(
                         modifier = Modifier.size(19.dp),
                     )
                 }
-                IconButton(onClick = onToggleZenMode, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Fullscreen,
-                        contentDescription = appString(R.string.zen_mode),
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
                 Box {
                     IconButton(onClick = { onMenuToggle(true) }, modifier = Modifier.size(32.dp)) {
                         Icon(
@@ -1388,6 +1496,7 @@ private fun LandscapeTopHud(
 @Composable
 private fun PortraitBottomBar(
     canUndo: Boolean,
+    showLabels: Boolean,
     menuExpanded: Boolean,
     onMenuToggle: (Boolean) -> Unit,
     onNewGame: () -> Unit,
@@ -1399,22 +1508,23 @@ private fun PortraitBottomBar(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(if (showLabels) 22.dp else 18.dp),
         color = colors.surfaceContainerLow,
         tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = if (showLabels) 6.dp else 3.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .padding(horizontal = 6.dp, vertical = if (showLabels) 4.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BottomActionButton(
                 icon = Icons.Rounded.AddCircleOutline,
                 label = appString(R.string.new_game),
+                showLabel = showLabels,
                 onClick = onNewGame,
                 modifier = Modifier.weight(1f),
             )
@@ -1422,6 +1532,7 @@ private fun PortraitBottomBar(
                 icon = Icons.Rounded.Lightbulb,
                 label = appString(R.string.hint),
                 tint = colors.primary,
+                showLabel = showLabels,
                 onClick = onHint,
                 modifier = Modifier.weight(1f),
             )
@@ -1429,6 +1540,7 @@ private fun PortraitBottomBar(
                 icon = Icons.AutoMirrored.Rounded.Undo,
                 label = appString(R.string.undo),
                 enabled = canUndo,
+                showLabel = showLabels,
                 onClick = onUndo,
                 modifier = Modifier.weight(1f),
             )
@@ -1436,6 +1548,7 @@ private fun PortraitBottomBar(
                 BottomActionButton(
                     icon = Icons.Rounded.Menu,
                     label = appString(R.string.menu),
+                    showLabel = showLabels,
                     onClick = { onMenuToggle(true) },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1457,6 +1570,7 @@ private fun BottomActionButton(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    showLabel: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
@@ -1465,25 +1579,27 @@ private fun BottomActionButton(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = if (showLabel) 6.dp else 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = effectiveTint,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(if (showLabel) 22.dp else 20.dp),
         )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            color = effectiveTint,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                color = effectiveTint,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

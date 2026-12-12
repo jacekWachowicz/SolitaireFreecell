@@ -39,6 +39,7 @@ import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardColor
 import com.solitaire.freecell.domain.model.Rank
+import com.solitaire.freecell.domain.model.Suit
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
 import com.solitaire.freecell.ui.components.CARD_CORNER_RADIUS
 import kotlin.math.abs
@@ -97,12 +98,18 @@ fun VictoryCelebrationOverlay(
 
     val courtBitmaps = remember(context) {
         mapOf(
-            (Rank.KING to CardColor.RED) to BitmapFactory.decodeResource(context.resources, R.drawable.court_king_red),
-            (Rank.KING to CardColor.BLACK) to BitmapFactory.decodeResource(context.resources, R.drawable.court_king_black),
-            (Rank.QUEEN to CardColor.RED) to BitmapFactory.decodeResource(context.resources, R.drawable.court_queen_red),
-            (Rank.QUEEN to CardColor.BLACK) to BitmapFactory.decodeResource(context.resources, R.drawable.court_queen_black),
-            (Rank.JACK to CardColor.RED) to BitmapFactory.decodeResource(context.resources, R.drawable.court_jack_red),
-            (Rank.JACK to CardColor.BLACK) to BitmapFactory.decodeResource(context.resources, R.drawable.court_jack_black),
+            (Rank.KING to Suit.HEARTS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_king_red),
+            (Rank.KING to Suit.DIAMONDS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_king_diamonds),
+            (Rank.KING to Suit.SPADES) to BitmapFactory.decodeResource(context.resources, R.drawable.court_king_black),
+            (Rank.KING to Suit.CLUBS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_king_clubs),
+            (Rank.QUEEN to Suit.HEARTS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_queen_red),
+            (Rank.QUEEN to Suit.DIAMONDS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_queen_diamonds),
+            (Rank.QUEEN to Suit.SPADES) to BitmapFactory.decodeResource(context.resources, R.drawable.court_queen_black),
+            (Rank.QUEEN to Suit.CLUBS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_queen_clubs),
+            (Rank.JACK to Suit.HEARTS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_jack_red),
+            (Rank.JACK to Suit.DIAMONDS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_jack_diamonds),
+            (Rank.JACK to Suit.SPADES) to BitmapFactory.decodeResource(context.resources, R.drawable.court_jack_black),
+            (Rank.JACK to Suit.CLUBS) to BitmapFactory.decodeResource(context.resources, R.drawable.court_jack_clubs),
         )
     }
 
@@ -276,7 +283,7 @@ fun VictoryCelebrationOverlay(
                                 cardH = cardH,
                                 cornerRadiusPx = cornerRadiusPx,
                                 borderStrokePx = borderStrokePx,
-                                courtBitmap = courtBitmaps[b.card.rank to b.card.color],
+                                courtBitmap = courtBitmaps[b.card.rank to b.card.suit],
                             )
                         }
                     }

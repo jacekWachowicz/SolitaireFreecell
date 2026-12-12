@@ -70,6 +70,8 @@ data class MainUiState(
     val selected: SelectedCards? = null,
     val activeHint: Move? = null,
     val isGeneratingDeal: Boolean = false,
+    val shufflingPreviewCards: List<Card> = emptyList(),
+    val shuffleTick: Int = 0,
     val isAutoCompleting: Boolean = false,
     val canAutoComplete: Boolean = false,
     val noMoreMoves: Boolean = false,
@@ -337,6 +339,8 @@ class GameViewModel(
             _uiState.update {
                 it.copy(
                     isGeneratingDeal = true,
+                    shufflingPreviewCards = emptyList(),
+                    shuffleTick = 0,
                     showNewGameDialog = false,
                     victoryAward = null,
                     noMoreMoves = false,
@@ -347,7 +351,35 @@ class GameViewModel(
             }
 
             val newDeal = withContext(Dispatchers.Default) {
-                DealGenerator.generateDeal(difficulty)
+                var lastEmitMs = 0L
+                var tick = 0
+                DealGenerator.generateDeal(
+                    difficulty = difficulty,
+                    onCandidateEvaluated = { candidateTableau, attempt ->
+                        val now = System.currentTimeMillis()
+                        if (attempt == 0 || now - lastEmitMs >= 45L) {
+                            lastEmitMs = now
+                            tick++
+                            val sample = candidateTableau.mapIndexedNotNull { colIdx, col ->
+                                if (col.isEmpty()) {
+                                    null
+                                } else {
+                                    col[(attempt + colIdx) % col.size]
+                                }
+                            } + listOfNotNull(
+                                candidateTableau.getOrNull(attempt % 8)?.lastOrNull(),
+                                candidateTableau.getOrNull((attempt + 4) % 8)?.lastOrNull(),
+                            )
+                            val distinctSample = sample.distinctBy { it.id }.take(10)
+                            _uiState.update { state ->
+                                state.copy(
+                                    shufflingPreviewCards = distinctSample,
+                                    shuffleTick = tick,
+                                )
+                            }
+                        }
+                    },
+                )
             }
 
             val session = SavedGameSession(
@@ -366,6 +398,8 @@ class GameViewModel(
                     selected = null,
                     activeHint = null,
                     isGeneratingDeal = false,
+                    shufflingPreviewCards = emptyList(),
+                    shuffleTick = 0,
                     isAutoCompleting = false,
                     canAutoComplete = FreeCellRules.canAutoComplete(newDeal),
                     noMoreMoves = false,

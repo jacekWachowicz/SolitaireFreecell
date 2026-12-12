@@ -58,6 +58,7 @@ import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardColor
 import com.solitaire.freecell.domain.model.Rank
+import com.solitaire.freecell.domain.model.Suit
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 
@@ -65,10 +66,25 @@ const val CARD_ASPECT_RATIO = 5f / 7f
 val CARD_CORNER_RADIUS: Dp = 6.5.dp
 
 @DrawableRes
-private fun courtDrawableRes(rank: Rank, color: CardColor): Int? = when (rank) {
-    Rank.KING -> if (color == CardColor.RED) R.drawable.court_king_red else R.drawable.court_king_black
-    Rank.QUEEN -> if (color == CardColor.RED) R.drawable.court_queen_red else R.drawable.court_queen_black
-    Rank.JACK -> if (color == CardColor.RED) R.drawable.court_jack_red else R.drawable.court_jack_black
+private fun courtDrawableRes(rank: Rank, suit: Suit): Int? = when (rank) {
+    Rank.KING -> when (suit) {
+        Suit.HEARTS -> R.drawable.court_king_red
+        Suit.DIAMONDS -> R.drawable.court_king_diamonds
+        Suit.SPADES -> R.drawable.court_king_black
+        Suit.CLUBS -> R.drawable.court_king_clubs
+    }
+    Rank.QUEEN -> when (suit) {
+        Suit.HEARTS -> R.drawable.court_queen_red
+        Suit.DIAMONDS -> R.drawable.court_queen_diamonds
+        Suit.SPADES -> R.drawable.court_queen_black
+        Suit.CLUBS -> R.drawable.court_queen_clubs
+    }
+    Rank.JACK -> when (suit) {
+        Suit.HEARTS -> R.drawable.court_jack_red
+        Suit.DIAMONDS -> R.drawable.court_jack_diamonds
+        Suit.SPADES -> R.drawable.court_jack_black
+        Suit.CLUBS -> R.drawable.court_jack_clubs
+    }
     else -> null
 }
 
@@ -178,7 +194,7 @@ fun PlayingCardView(
         label = "cardElevation",
     )
 
-    val courtRes = courtDrawableRes(card.rank, card.color)
+    val courtRes = courtDrawableRes(card.rank, card.suit)
 
     BoxWithConstraints(
         modifier = modifier

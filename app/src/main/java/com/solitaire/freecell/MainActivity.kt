@@ -1,7 +1,9 @@
 package com.solitaire.freecell
 
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.RoundedCorner
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -9,21 +11,37 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -41,6 +59,33 @@ import com.solitaire.freecell.ui.stats.StatsScreen
 import com.solitaire.freecell.ui.theme.FreeCellSolitaireTheme
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
+
+private fun screenRank(screen: AppScreen): Int = when (screen) {
+    AppScreen.HOME -> 0
+    AppScreen.GAME -> 1
+    AppScreen.STATS -> 2
+}
+
+@Composable
+private fun rememberDeviceCornerRadiusDp(): Dp {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    return remember(view, density) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val topLeft = view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius
+            val bottomLeft = view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius
+            val px = topLeft?.takeIf { it > 0 } ?: bottomLeft?.takeIf { it > 0 }
+            if (px != null) {
+                with(density) { px.toDp() }
+            } else {
+                32.dp
+            }
+        } else {
+            28.dp
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -59,8 +104,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val lifecycleOwner = LocalLifecycleOwner.current
-            var backProgress by remember { mutableFloatStateOf(0f) }
+
+            val backProgressAnim = remember { Animatable(0f) }
+            val commitExitAnim = remember { Animatable(0f) }
+            var isZenBackGesture by remember { mutableStateOf(false) }
             var backSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+            var wasFromPredictiveBack by remember { mutableStateOf(false) }
 
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -76,20 +125,47 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(uiState.currentScreen) {
+                if (wasFromPredictiveBack) {
+                    withFrameNanos { }
+                    wasFromPredictiveBack = false
+                }
+            }
+
             PredictiveBackHandler(enabled = uiState.currentScreen != AppScreen.HOME) { progress ->
+                val zenActive = uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode
+                isZenBackGesture = zenActive
                 try {
                     progress.collect { event ->
-                        backProgress = event.progress
                         backSwipeEdge = event.swipeEdge
+                        backProgressAnim.snapTo(event.progress)
                     }
-                    backProgress = 0f
-                    if (uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode) {
+                    if (zenActive) {
+                        backProgressAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                        )
                         viewModel.setZenMode(false)
+                        backProgressAnim.snapTo(0f)
+                        isZenBackGesture = false
                     } else {
+                        commitExitAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        )
+                        wasFromPredictiveBack = true
                         viewModel.navigateToHome()
+                        backProgressAnim.snapTo(0f)
+                        commitExitAnim.snapTo(0f)
+                        isZenBackGesture = false
                     }
                 } catch (_: CancellationException) {
-                    backProgress = 0f
+                    backProgressAnim.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                    )
+                    commitExitAnim.snapTo(0f)
+                    isZenBackGesture = false
                 }
             }
 
@@ -101,6 +177,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val isDarkTheme = LocalIsDarkTheme.current
                     val density = LocalDensity.current
+                    val deviceCornerRadius = rememberDeviceCornerRadiusDp()
+
                     SideEffect {
                         val barStyle = if (isDarkTheme) {
                             SystemBarStyle.dark(Color.TRANSPARENT)
@@ -113,20 +191,23 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    val showHomeUnderlay = backProgress > 0.001f && (
-                        uiState.currentScreen == AppScreen.STATS ||
-                            (uiState.currentScreen == AppScreen.GAME && !uiState.settings.zenMode)
-                        )
+                    val p = backProgressAnim.value.coerceIn(0f, 1f)
+                    val c = commitExitAnim.value.coerceIn(0f, 1f)
+                    val isNavigatingBackOverlay =
+                        !isZenBackGesture && (p > 0.001f || c > 0.001f) && uiState.currentScreen != AppScreen.HOME
+                    val zenRevealProgress = if (isZenBackGesture) p else 0f
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        if (showHomeUnderlay) {
+                        if (isNavigatingBackOverlay) {
+                            // Underlying Home screen settles back gently as active screen exits (Google Settings style)
+                            val bgScale = 1.0f + 0.05f * (1f - p) * (1f - c)
+                            val scrimAlpha = (1f - p) * 0.28f * (1f - c)
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        val s = 0.96f + 0.04f * backProgress
-                                        scaleX = s
-                                        scaleY = s
+                                        scaleX = bgScale
+                                        scaleY = bgScale
                                     },
                             ) {
                                 HomeScreen(
@@ -134,6 +215,8 @@ class MainActivity : ComponentActivity() {
                                     levelProgress = uiState.levelProgress,
                                     savedGame = uiState.savedGamePreview,
                                     isGeneratingDeal = uiState.isGeneratingDeal,
+                                    shufflingPreviewCards = uiState.shufflingPreviewCards,
+                                    shuffleTick = uiState.shuffleTick,
                                     onContinueGame = viewModel::continueSavedGame,
                                     onStartGame = { diff -> viewModel.startNewGame(diff) },
                                     onOpenStats = viewModel::navigateToStats,
@@ -142,72 +225,102 @@ class MainActivity : ComponentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(
-                                            ComposeColor.Black.copy(
-                                                alpha = (1f - backProgress) * 0.28f,
-                                            ),
-                                        ),
+                                        .background(ComposeColor.Black.copy(alpha = scrimAlpha)),
                                 )
                             }
                         }
 
-                        val isAnimatingPredictiveBack =
-                            backProgress > 0.001f && uiState.currentScreen != AppScreen.HOME
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    if (isAnimatingPredictiveBack) {
-                                        val scale = 1f - (backProgress * 0.10f)
+                                    if (isNavigatingBackOverlay) {
                                         val dir = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
-                                        scaleX = scale
-                                        scaleY = scale
-                                        translationX = dir * backProgress * with(density) { 36.dp.toPx() }
-                                        shape = RoundedCornerShape((backProgress * 28f).dp)
+                                        val fgScale = (1f - 0.16f * p) * (1f - 0.10f * c)
+                                        val shiftDp = p * 44f + c * 54f
+                                        val cornerProgress = (p * 1.35f + c).coerceIn(0f, 1f)
+                                        scaleX = fgScale
+                                        scaleY = fgScale
+                                        translationX = dir * with(density) { shiftDp.dp.toPx() }
+                                        alpha = 1f - c
+                                        shape = RoundedCornerShape(deviceCornerRadius * cornerProgress)
                                         clip = true
-                                        shadowElevation = with(density) { 12.dp.toPx() }
+                                        shadowElevation = with(density) { (16f * (1f - c)).dp.toPx() }
                                     }
                                 },
                         ) {
-                            when (uiState.currentScreen) {
-                                AppScreen.HOME -> HomeScreen(
-                                    profile = uiState.profile,
-                                    levelProgress = uiState.levelProgress,
-                                    savedGame = uiState.savedGamePreview,
-                                    isGeneratingDeal = uiState.isGeneratingDeal,
-                                    onContinueGame = viewModel::continueSavedGame,
-                                    onStartGame = { diff -> viewModel.startNewGame(diff) },
-                                    onOpenStats = viewModel::navigateToStats,
-                                    onOpenSettings = viewModel::openSettings,
-                                )
+                            AnimatedContent(
+                                targetState = uiState.currentScreen,
+                                label = "screenTransition",
+                                transitionSpec = {
+                                    if (wasFromPredictiveBack) {
+                                        EnterTransition.None togetherWith ExitTransition.None
+                                    } else if (screenRank(targetState) >= screenRank(initialState)) {
+                                        (
+                                            slideInHorizontally(
+                                                animationSpec = tween(290, easing = FastOutSlowInEasing),
+                                            ) { (it * 0.14f).roundToInt() } + fadeIn(tween(240))
+                                            ) togetherWith (
+                                            slideOutHorizontally(
+                                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                                            ) { -(it * 0.08f).roundToInt() } + fadeOut(tween(190))
+                                            )
+                                    } else {
+                                        (
+                                            slideInHorizontally(
+                                                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                            ) { -(it * 0.10f).roundToInt() } + fadeIn(tween(230))
+                                            ) togetherWith (
+                                            slideOutHorizontally(
+                                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                                            ) { (it * 0.14f).roundToInt() } + fadeOut(tween(190))
+                                            )
+                                    }
+                                },
+                            ) { screen ->
+                                when (screen) {
+                                    AppScreen.HOME -> HomeScreen(
+                                        profile = uiState.profile,
+                                        levelProgress = uiState.levelProgress,
+                                        savedGame = uiState.savedGamePreview,
+                                        isGeneratingDeal = uiState.isGeneratingDeal,
+                                        shufflingPreviewCards = uiState.shufflingPreviewCards,
+                                        shuffleTick = uiState.shuffleTick,
+                                        onContinueGame = viewModel::continueSavedGame,
+                                        onStartGame = { diff -> viewModel.startNewGame(diff) },
+                                        onOpenStats = viewModel::navigateToStats,
+                                        onOpenSettings = viewModel::openSettings,
+                                    )
 
-                                AppScreen.GAME -> GameScreen(
-                                    uiState = uiState,
-                                    onCardTapped = viewModel::onCardTapped,
-                                    onEmptySlotTapped = viewModel::onEmptySlotTapped,
-                                    onCardDropped = viewModel::onCardDropped,
-                                    onClearSelection = viewModel::clearSelection,
-                                    onUndo = viewModel::undo,
-                                    onHint = viewModel::requestHint,
-                                    onAutoComplete = viewModel::triggerAutoComplete,
-                                    onToggleZenMode = viewModel::toggleZenMode,
-                                    onOpenNewGameDialog = viewModel::openNewGameDialog,
-                                    onStartNextDeal = {
-                                        val diff = uiState.gameState?.difficulty ?: return@GameScreen
-                                        viewModel.startNewGame(diff)
-                                    },
-                                    onRestartDeal = { viewModel.restartCurrentDeal() },
-                                    onNavigateHome = viewModel::navigateToHome,
-                                    onNavigateStats = viewModel::navigateToStats,
-                                    onOpenSettings = viewModel::openSettings,
-                                )
+                                    AppScreen.GAME -> GameScreen(
+                                        uiState = uiState,
+                                        zenRevealProgress = zenRevealProgress,
+                                        onCardTapped = viewModel::onCardTapped,
+                                        onEmptySlotTapped = viewModel::onEmptySlotTapped,
+                                        onCardDropped = viewModel::onCardDropped,
+                                        onClearSelection = viewModel::clearSelection,
+                                        onUndo = viewModel::undo,
+                                        onHint = viewModel::requestHint,
+                                        onAutoComplete = viewModel::triggerAutoComplete,
+                                        onToggleZenMode = viewModel::toggleZenMode,
+                                        onOpenNewGameDialog = viewModel::openNewGameDialog,
+                                        onStartNextDeal = {
+                                            val diff = uiState.gameState?.difficulty ?: return@GameScreen
+                                            viewModel.startNewGame(diff)
+                                        },
+                                        onRestartDeal = { viewModel.restartCurrentDeal() },
+                                        onNavigateHome = viewModel::navigateToHome,
+                                        onNavigateStats = viewModel::navigateToStats,
+                                        onOpenSettings = viewModel::openSettings,
+                                    )
 
-                                AppScreen.STATS -> StatsScreen(
-                                    profile = uiState.profile,
-                                    levelProgress = uiState.levelProgress,
-                                    onBack = viewModel::navigateToHome,
-                                    onResetStats = viewModel::resetStats,
-                                )
+                                    AppScreen.STATS -> StatsScreen(
+                                        profile = uiState.profile,
+                                        levelProgress = uiState.levelProgress,
+                                        onBack = viewModel::navigateToHome,
+                                        onResetStats = viewModel::resetStats,
+                                    )
+                                }
                             }
                         }
                     }

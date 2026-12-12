@@ -44,6 +44,15 @@ class DealGeneratorTest {
                 // Verify generated deal is solvable by FreeCellSolver
                 val solveResult = FreeCellSolver.solve(deal, maxNodes = 3200)
                 assertTrue("Deal for $difficulty should be solvable", solveResult.solvable)
+
+                // Verify strict Ace-layer rules per difficulty
+                val bottomAces = DealGenerator.acesInBottomTwoLayers(deal.tableau)
+                when (difficulty) {
+                    Difficulty.EASY -> assertTrue("Easy bottomAces=$bottomAces", bottomAces in 2..4)
+                    Difficulty.MEDIUM -> assertTrue("Medium bottomAces=$bottomAces", bottomAces in 1..2)
+                    Difficulty.HARD -> assertTrue("Hard bottomAces=$bottomAces", bottomAces in 0..1)
+                    Difficulty.EXPERT -> assertEquals("Expert must have 0 bottom/second-layer Aces", 0, bottomAces)
+                }
             }
         }
     }

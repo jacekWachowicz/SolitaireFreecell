@@ -49,13 +49,14 @@ object DealGenerator {
     fun generateDeal(
         difficulty: Difficulty,
         random: Random = Random.Default,
+        onCandidateEvaluated: ((candidateTableau: List<List<Card>>, attempt: Int) -> Unit)? = null,
     ): GameState {
         val dealNumber = random.nextInt(10_000, 100_000)
         val tableau = when (difficulty) {
-            Difficulty.EASY -> generateEasyTableau(random)
-            Difficulty.MEDIUM -> generateMediumTableau(random)
-            Difficulty.HARD -> generateHardTableau(random)
-            Difficulty.EXPERT -> generateExpertTableau(random)
+            Difficulty.EASY -> generateEasyTableau(random, onCandidateEvaluated)
+            Difficulty.MEDIUM -> generateMediumTableau(random, onCandidateEvaluated)
+            Difficulty.HARD -> generateHardTableau(random, onCandidateEvaluated)
+            Difficulty.EXPERT -> generateExpertTableau(random, onCandidateEvaluated)
         }
         return createGameState(dealNumber = dealNumber, difficulty = difficulty, tableau = tableau)
     }
@@ -76,20 +77,63 @@ object DealGenerator {
     private fun exposedAcesCount(tableau: List<List<Card>>): Int =
         tableau.count { col -> col.lastOrNull()?.rank == Rank.ACE }
 
+    private fun exposedTwosCount(tableau: List<List<Card>>): Int =
+        tableau.count { col -> col.lastOrNull()?.rank == Rank.TWO }
+
+    fun acesInBottomTwoLayers(tableau: List<List<Card>>): Int =
+        tableau.sumOf { col ->
+            val bottom = if (col.lastOrNull()?.rank == Rank.ACE) 1 else 0
+            val secondFromBottom = if (col.size >= 2 && col[col.lastIndex - 1].rank == Rank.ACE) 1 else 0
+            bottom + secondFromBottom
+        }
+
     private fun buildFriendlyEasyTableau(random: Random): List<List<Card>> {
         val columns = dealDeckIntoTableau(Card.fullDeck().shuffled(random)).map { it.toMutableList() }
+
+        // Ensure 2-4 Aces sit in the bottom two layers while burying some mid/high cards cleanly
+        val desiredBottomAces = 2 + random.nextInt(2) // 2 or 3 Aces
+        val acePositions = mutableListOf<Pair<Int, Int>>()
+        for (c in columns.indices) {
+            for (r in columns[c].indices) {
+                if (columns[c][r].rank == Rank.ACE) {
+                    acePositions.add(c to r)
+                }
+            }
+        }
+        var currentBottomAces = acesInBottomTwoLayers(columns)
+        if (currentBottomAces < desiredBottomAces) {
+            val buriedAces = acePositions.filter { (c, r) -> r < columns[c].size - 2 }.shuffled(random)
+            for ((ac, ar) in buriedAces) {
+                if (currentBottomAces >= desiredBottomAces) break
+                val targetCols = columns.indices.shuffled(random)
+                swap@ for (tc in targetCols) {
+                    val tCol = columns[tc]
+                    for (tr in listOf(tCol.lastIndex, tCol.lastIndex - 1)) {
+                        if (tr >= 0 && tCol[tr].rank != Rank.ACE && tCol[tr].rank.value >= 5) {
+                            val tmp = columns[ac][ar]
+                            columns[ac][ar] = tCol[tr]
+                            tCol[tr] = tmp
+                            currentBottomAces++
+                            break@swap
+                        }
+                    }
+                }
+            }
+        }
+
+        // Lightly lift deeply buried 2s/3s to make Easy flow smoothly without trivial auto-complete
         var swaps = 0
         for (colIdx in columns.indices) {
             val col = columns[colIdx]
             for (row in 0..1) {
-                if (swaps >= 3) break
+                if (swaps >= 2) break
                 val card = col[row]
-                if (card.rank.value <= 2) {
-                    // Find a mid/high card in rows 3..5 of a random column (avoiding bottom exposed row)
+                if (card.rank.value in 2..3) {
                     val targetCols = columns.indices.shuffled(random)
                     outer@ for (tc in targetCols) {
                         val tCol = columns[tc]
-                        val maxRow = (tCol.lastIndex - 1).coerceAtMost(5)
+                        val maxRow = (tCol.lastIndex - 2).coerceAtMost(4)
+                        if (maxRow < 3) continue
                         for (tr in 3..maxRow) {
                             if (tCol[tr].rank.value >= 8) {
                                 val tmp = col[row]
@@ -106,28 +150,40 @@ object DealGenerator {
         return columns.map { it.toList() }
     }
 
-    private fun generateEasyTableau(random: Random): List<List<Card>> {
+    private fun isDegenerate(tableau: List<List<Card>>): Boolean {
+        val row0Aces = tableau.count { it.firstOrNull()?.rank == Rank.ACE }
+        val bottomKings = tableau.count { it.lastOrNull()?.rank == Rank.KING }
+        return row0Aces >= 4 || bottomKings >= 4
+    }
+
+    private fun generateEasyTableau(
+        random: Random,
+        onCandidateEvaluated: ((List<List<Card>>, Int) -> Unit)?,
+    ): List<List<Card>> {
         var bestCandidate: List<List<Card>>? = null
         var bestDistance = Int.MAX_VALUE
 
-        repeat(45) { attempt ->
+        repeat(80) { attempt ->
             val tableau = if (attempt % 2 == 0) {
                 buildFriendlyEasyTableau(random)
             } else {
                 dealDeckIntoTableau(Card.fullDeck().shuffled(random))
             }
-            val state = createGameState(1, Difficulty.EASY, tableau)
-            if (FreeCellRules.canAutoComplete(state) || exposedAcesCount(tableau) >= 3) {
-                return@repeat
-            }
+            onCandidateEvaluated?.invoke(tableau, attempt)
 
-            val solveResult = FreeCellSolver.solve(state, maxNodes = 250)
+            val bottomAces = acesInBottomTwoLayers(tableau)
+            if (bottomAces !in 2..4 || isDegenerate(tableau)) return@repeat
+
+            val state = createGameState(1, Difficulty.EASY, tableau)
+            if (FreeCellRules.canAutoComplete(state)) return@repeat
+
+            val solveResult = FreeCellSolver.solve(state, maxNodes = 400)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                if (metrics.burialScore in 24..46 && solveResult.nodesExpanded in 4..45) {
+                if (metrics.burialScore in 20..52 && solveResult.nodesExpanded in 4..60) {
                     return tableau
                 }
-                val distance = abs(metrics.burialScore - 35) +
+                val distance = abs(metrics.burialScore - 36) +
                     if (solveResult.nodesExpanded < 4) 40 else 0
                 if (distance < bestDistance) {
                     bestDistance = distance
@@ -138,23 +194,30 @@ object DealGenerator {
         return bestCandidate ?: fallbackSolvableTableau(Difficulty.EASY, random)
     }
 
-    private fun generateMediumTableau(random: Random): List<List<Card>> {
+    private fun generateMediumTableau(
+        random: Random,
+        onCandidateEvaluated: ((List<List<Card>>, Int) -> Unit)?,
+    ): List<List<Card>> {
         var bestCandidate: List<List<Card>>? = null
         var bestDistance = Int.MAX_VALUE
 
-        repeat(25) {
-            val deck = Card.fullDeck().shuffled(random)
-            val tableau = dealDeckIntoTableau(deck)
+        repeat(70) { attempt ->
+            val tableau = dealDeckIntoTableau(Card.fullDeck().shuffled(random))
+            onCandidateEvaluated?.invoke(tableau, attempt)
+
+            val bottomAces = acesInBottomTwoLayers(tableau)
+            if (bottomAces !in 1..2 || exposedAcesCount(tableau) > 1 || isDegenerate(tableau)) return@repeat
+
             val state = createGameState(1, Difficulty.MEDIUM, tableau)
             if (FreeCellRules.canAutoComplete(state)) return@repeat
 
             val solveResult = FreeCellSolver.solve(state, maxNodes = 1800)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                if (metrics.burialScore in 70..100 && solveResult.nodesExpanded in 25..400) {
+                if (metrics.burialScore in 60..102 && solveResult.nodesExpanded in 20..400) {
                     return tableau
                 }
-                val dist = abs(metrics.burialScore - 85)
+                val dist = abs(metrics.burialScore - 82)
                 if (dist < bestDistance) {
                     bestDistance = dist
                     bestCandidate = tableau
@@ -164,20 +227,27 @@ object DealGenerator {
         return bestCandidate ?: fallbackSolvableTableau(Difficulty.MEDIUM, random)
     }
 
-    private fun generateHardTableau(random: Random): List<List<Card>> {
+    private fun generateHardTableau(
+        random: Random,
+        onCandidateEvaluated: ((List<List<Card>>, Int) -> Unit)?,
+    ): List<List<Card>> {
         var bestCandidate: List<List<Card>>? = null
         var bestDistance = Int.MAX_VALUE
 
-        repeat(30) {
-            val deck = Card.fullDeck().shuffled(random)
-            val tableau = dealDeckIntoTableau(deck)
+        repeat(90) { attempt ->
+            val tableau = dealDeckIntoTableau(Card.fullDeck().shuffled(random))
+            onCandidateEvaluated?.invoke(tableau, attempt)
+
+            val bottomAces = acesInBottomTwoLayers(tableau)
+            if (bottomAces !in 0..1 || exposedAcesCount(tableau) != 0 || isDegenerate(tableau)) return@repeat
+
             val state = createGameState(1, Difficulty.HARD, tableau)
             if (FreeCellRules.canAutoComplete(state)) return@repeat
 
             val solveResult = FreeCellSolver.solve(state, maxNodes = 2400)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                if ((metrics.burialScore in 95..125 && solveResult.nodesExpanded >= 60) ||
+                if ((metrics.burialScore in 92..130 && solveResult.nodesExpanded >= 50) ||
                     solveResult.nodesExpanded >= 140
                 ) {
                     return tableau
@@ -192,20 +262,27 @@ object DealGenerator {
         return bestCandidate ?: fallbackSolvableTableau(Difficulty.HARD, random)
     }
 
-    private fun generateExpertTableau(random: Random): List<List<Card>> {
+    private fun generateExpertTableau(
+        random: Random,
+        onCandidateEvaluated: ((List<List<Card>>, Int) -> Unit)?,
+    ): List<List<Card>> {
         var bestCandidate: List<List<Card>>? = null
         var bestHardness = -1
 
-        repeat(50) {
-            val deck = Card.fullDeck().shuffled(random)
-            val tableau = dealDeckIntoTableau(deck)
+        repeat(120) { attempt ->
+            val tableau = dealDeckIntoTableau(Card.fullDeck().shuffled(random))
+            onCandidateEvaluated?.invoke(tableau, attempt)
+
+            // Strictly NO Aces in bottom two layers & at most one exposed Two
+            if (acesInBottomTwoLayers(tableau) != 0 || exposedTwosCount(tableau) > 1 || isDegenerate(tableau)) return@repeat
+
             val state = createGameState(1, Difficulty.EXPERT, tableau)
             if (FreeCellRules.canAutoComplete(state)) return@repeat
 
             val solveResult = FreeCellSolver.solve(state, maxNodes = 3000)
             if (solveResult.solvable) {
                 val metrics = computeMetrics(tableau)
-                if (metrics.burialScore >= 105 && solveResult.nodesExpanded >= 200) {
+                if (metrics.burialScore >= 105 && solveResult.nodesExpanded >= 160) {
                     return tableau
                 }
                 val hardness = solveResult.nodesExpanded * 2 + metrics.burialScore * 2 + metrics.inversions
@@ -237,10 +314,10 @@ object DealGenerator {
         random: Random,
     ): List<List<Card>> {
         val seed = when (difficulty) {
-            Difficulty.EASY -> listOf(11, 14, 23, 35).random(random)
-            Difficulty.MEDIUM -> listOf(1, 2, 7, 19).random(random)
-            Difficulty.HARD -> listOf(617, 169, 178).random(random)
-            Difficulty.EXPERT -> listOf(1941, 10692, 617, 169).random(random)
+            Difficulty.EASY -> listOf(2, 5, 11, 14, 35).random(random)
+            Difficulty.MEDIUM -> listOf(2, 3, 4, 7, 19).random(random)
+            Difficulty.HARD -> listOf(1, 9, 13, 21, 617).random(random)
+            Difficulty.EXPERT -> listOf(1, 9, 13, 21, 22, 27, 617).random(random)
         }
         val base = dealDeckIntoTableau(microsoftDealDeck(seed))
 
