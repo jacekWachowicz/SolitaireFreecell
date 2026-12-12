@@ -39,7 +39,6 @@ import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardColor
 import com.solitaire.freecell.domain.model.Rank
-import com.solitaire.freecell.domain.model.Suit
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
 import com.solitaire.freecell.ui.components.CARD_CORNER_RADIUS
 import kotlin.math.abs
@@ -379,8 +378,8 @@ private class StampDrawResources {
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.LEFT
     }
-    val suitFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
+    val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
     }
     val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     val cardRect = RectF()
@@ -409,28 +408,20 @@ private fun drawStampedCard(
     canvas.drawRoundRect(res.cardRect, cornerRadiusPx, cornerRadiusPx, res.cardFillPaint)
 
     val isRed = card.color == CardColor.RED
-    val suitColorArgb = if (isRed) android.graphics.Color.rgb(220, 27, 36) else android.graphics.Color.rgb(20, 24, 32)
     val textPaint = (if (isRed) res.redPaint else res.blackPaint).apply {
         textSize = cardW * 0.25f
     }
-    res.suitFillPaint.color = suitColorArgb
 
     val padX = cardW * 0.095f
     val padY = cardW * 0.275f
     canvas.drawText(card.rank.label, left + padX, top + padY, textPaint)
 
-    // Header suit icon (top-right)
-    drawAndroidSuitPath(
-        canvas = canvas,
-        path = res.suitPath,
-        paint = res.suitFillPaint,
-        suit = card.suit,
-        cx = left + cardW - padX - cardW * 0.105f,
-        cy = top + padY - cardW * 0.085f,
-        pipSize = cardW * 0.21f,
-    )
+    // Header suit emoji (top-right)
+    res.emojiPaint.textSize = cardW * 0.21f
+    val headerEmojiY = top + padY - cardW * 0.01f
+    canvas.drawText(card.suit.emoji, left + cardW - padX - cardW * 0.11f, headerEmojiY, res.emojiPaint)
 
-    // Court artwork flush to bottom edge, or enlarged center suit pip
+    // Court artwork flush to bottom edge, or enlarged center suit emoji
     if (courtBitmap != null && !courtBitmap.isRecycled) {
         res.clipPath.reset()
         res.clipPath.addRoundRect(res.cardRect, cornerRadiusPx, cornerRadiusPx, AndroidPath.Direction.CW)
@@ -460,112 +451,17 @@ private fun drawStampedCard(
         canvas.drawBitmap(courtBitmap, res.srcRect, res.dstRect, res.bitmapPaint)
         canvas.restoreToCount(saveCount)
     } else {
-        drawAndroidSuitPath(
-            canvas = canvas,
-            path = res.suitPath,
-            paint = res.suitFillPaint,
-            suit = card.suit,
-            cx = left + cardW * 0.5f,
-            cy = top + cardH * 0.635f,
-            pipSize = if (card.rank == Rank.ACE) cardW * 0.72f else cardW * 0.64f,
+        val centerSize = if (card.rank == Rank.ACE) cardW * 0.62f else cardW * 0.52f
+        res.emojiPaint.textSize = centerSize
+        val metrics = res.emojiPaint.fontMetrics
+        val baselineOffset = -(metrics.ascent + metrics.descent) * 0.5f
+        canvas.drawText(
+            card.suit.emoji,
+            left + cardW * 0.5f,
+            top + cardH * 0.635f + baselineOffset,
+            res.emojiPaint,
         )
     }
 
     canvas.drawRoundRect(res.cardRect, cornerRadiusPx, cornerRadiusPx, res.cardBorderPaint)
-}
-
-private fun drawAndroidSuitPath(
-    canvas: AndroidCanvas,
-    path: AndroidPath,
-    paint: Paint,
-    suit: Suit,
-    cx: Float,
-    cy: Float,
-    pipSize: Float,
-) {
-    val half = pipSize * 0.5f
-    path.reset()
-    when (suit) {
-        Suit.HEARTS -> {
-            path.moveTo(cx, cy + half * 0.86f)
-            path.cubicTo(
-                cx - half * 1.12f, cy + half * 0.24f,
-                cx - half * 1.04f, cy - half * 0.72f,
-                cx - half * 0.48f, cy - half * 0.78f,
-            )
-            path.cubicTo(
-                cx - half * 0.14f, cy - half * 0.82f,
-                cx, cy - half * 0.44f,
-                cx, cy - half * 0.34f,
-            )
-            path.cubicTo(
-                cx, cy - half * 0.44f,
-                cx + half * 0.14f, cy - half * 0.82f,
-                cx + half * 0.48f, cy - half * 0.78f,
-            )
-            path.cubicTo(
-                cx + half * 1.04f, cy - half * 0.72f,
-                cx + half * 1.12f, cy + half * 0.24f,
-                cx, cy + half * 0.86f,
-            )
-            path.close()
-            canvas.drawPath(path, paint)
-        }
-
-        Suit.DIAMONDS -> {
-            path.moveTo(cx, cy - half * 0.92f)
-            path.lineTo(cx + half * 0.74f, cy)
-            path.lineTo(cx, cy + half * 0.92f)
-            path.lineTo(cx - half * 0.74f, cy)
-            path.close()
-            canvas.drawPath(path, paint)
-        }
-
-        Suit.SPADES -> {
-            path.moveTo(cx, cy - half * 0.92f)
-            path.cubicTo(
-                cx - half * 1.08f, cy - half * 0.14f,
-                cx - half * 1.02f, cy + half * 0.56f,
-                cx - half * 0.44f, cy + half * 0.56f,
-            )
-            path.cubicTo(
-                cx - half * 0.18f, cy + half * 0.56f,
-                cx - half * 0.06f, cy + half * 0.40f,
-                cx, cy + half * 0.24f,
-            )
-            path.cubicTo(
-                cx + half * 0.06f, cy + half * 0.40f,
-                cx + half * 0.18f, cy + half * 0.56f,
-                cx + half * 0.44f, cy + half * 0.56f,
-            )
-            path.cubicTo(
-                cx + half * 1.02f, cy + half * 0.56f,
-                cx + half * 1.08f, cy - half * 0.14f,
-                cx, cy - half * 0.92f,
-            )
-            path.close()
-            canvas.drawPath(path, paint)
-            path.reset()
-            path.moveTo(cx - half * 0.07f, cy + half * 0.22f)
-            path.lineTo(cx - half * 0.27f, cy + half * 0.90f)
-            path.lineTo(cx + half * 0.27f, cy + half * 0.90f)
-            path.lineTo(cx + half * 0.07f, cy + half * 0.22f)
-            path.close()
-            canvas.drawPath(path, paint)
-        }
-
-        Suit.CLUBS -> {
-            val r = half * 0.36f
-            canvas.drawCircle(cx, cy - half * 0.44f, r, paint)
-            canvas.drawCircle(cx - half * 0.44f, cy + half * 0.12f, r, paint)
-            canvas.drawCircle(cx + half * 0.44f, cy + half * 0.12f, r, paint)
-            canvas.drawCircle(cx, cy + half * 0.08f, r * 0.60f, paint)
-            path.moveTo(cx - half * 0.08f, cy + half * 0.12f)
-            path.lineTo(cx - half * 0.26f, cy + half * 0.90f)
-            path.lineTo(cx + half * 0.26f, cy + half * 0.90f)
-            path.lineTo(cx + half * 0.08f, cy + half * 0.12f)
-            path.close()
-            canvas.drawPath(path, paint)
-        }
-    }
 }

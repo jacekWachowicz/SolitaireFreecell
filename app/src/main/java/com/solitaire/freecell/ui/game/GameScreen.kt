@@ -85,6 +85,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1408,32 +1409,35 @@ private fun PortraitBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BottomActionButton(
                 icon = Icons.Rounded.AddCircleOutline,
                 label = appString(R.string.new_game),
                 onClick = onNewGame,
+                modifier = Modifier.weight(1f),
             )
             BottomActionButton(
                 icon = Icons.Rounded.Lightbulb,
                 label = appString(R.string.hint),
                 tint = colors.primary,
                 onClick = onHint,
+                modifier = Modifier.weight(1f),
             )
             BottomActionButton(
                 icon = Icons.AutoMirrored.Rounded.Undo,
                 label = appString(R.string.undo),
                 enabled = canUndo,
                 onClick = onUndo,
+                modifier = Modifier.weight(1f),
             )
-            Box {
+            Box(modifier = Modifier.weight(1f)) {
                 BottomActionButton(
                     icon = Icons.Rounded.Menu,
                     label = appString(R.string.menu),
                     onClick = { onMenuToggle(true) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 GameOverflowMenu(
                     expanded = menuExpanded,
@@ -1451,16 +1455,17 @@ private fun PortraitBottomBar(
 private fun BottomActionButton(
     icon: ImageVector,
     label: String,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
     val effectiveTint = if (enabled) tint else tint.copy(alpha = 0.35f)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -1475,6 +1480,9 @@ private fun BottomActionButton(
             color = effectiveTint,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1491,11 +1499,12 @@ private fun GameOverflowMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
+        offset = DpOffset(0.dp, (-6).dp),
         shape = RoundedCornerShape(18.dp),
         containerColor = colors.surfaceContainerHigh,
-        tonalElevation = 6.dp,
-        shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
+        tonalElevation = 3.dp,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
     ) {
         DropdownMenuItem(
             text = { Text(appString(R.string.stats), fontWeight = FontWeight.Medium) },

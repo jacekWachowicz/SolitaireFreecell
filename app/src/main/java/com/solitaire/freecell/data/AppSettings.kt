@@ -12,8 +12,8 @@ enum class ThemeMode {
 
 @Serializable
 data class AppSettings(
-    val language: AppLanguage = AppLanguage.POLISH,
-    val autoSafeMove: Boolean = false,
+    val language: AppLanguage = AppLanguage.SYSTEM,
+    val autoSafeMove: Boolean = true,
     val doubleTapSmartMove: Boolean = true,
     val showAutoCompleteButton: Boolean = false,
     val showTimerAndScore: Boolean = true,

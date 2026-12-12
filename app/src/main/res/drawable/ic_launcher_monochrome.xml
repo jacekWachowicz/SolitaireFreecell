@@ -4,44 +4,49 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Matching fanned cards silhouette for Android 13+ Material You themed icons -->
+    <!-- Matching centered 4-card fan with smooth exposed back-card rims so nothing bleeds through the Spade cutout -->
     <group
-        android:pivotX="54"
-        android:pivotY="70"
-        android:rotation="-27">
-        <path
-            android:fillColor="#000000"
-            android:fillType="evenOdd"
-            android:pathData="M45.6,34 h16.8 a3.6,3.6 0 0 1 3.6,3.6 v26.8 a3.6,3.6 0 0 1 -3.6,3.6 h-16.8 a3.6,3.6 0 0 1 -3.6,-3.6 v-26.8 a3.6,3.6 0 0 1 3.6,-3.6 z M46.6,36.6 a1.8,1.8 0 0 0 -1.8,1.8 v25.2 a1.8,1.8 0 0 0 1.8,1.8 h14.8 a1.8,1.8 0 0 0 1.8,-1.8 v-25.2 a1.8,1.8 0 0 0 -1.8,-1.8 z" />
-    </group>
+        android:translateX="2.60"
+        android:translateY="1.32">
+        <!-- Back card 1 exposed left+top+bottom rim tucked cleanly under card 2 -->
+        <group
+            android:pivotX="54"
+            android:pivotY="70"
+            android:rotation="-27">
+            <path
+                android:fillColor="#000000"
+                android:pathData="M51.2,34 H45.6 A3.6,3.6 0 0 0 42,37.6 V64.4 A3.6,3.6 0 0 0 45.6,68 H55.5 V65.4 H46.4 A1.8,1.8 0 0 1 44.6,63.6 V38.4 A1.8,1.8 0 0 1 46.4,36.6 H51.2 Z" />
+        </group>
 
-    <group
-        android:pivotX="54"
-        android:pivotY="70"
-        android:rotation="-13">
-        <path
-            android:fillColor="#000000"
-            android:fillType="evenOdd"
-            android:pathData="M45.6,34 h16.8 a3.6,3.6 0 0 1 3.6,3.6 v26.8 a3.6,3.6 0 0 1 -3.6,3.6 h-16.8 a3.6,3.6 0 0 1 -3.6,-3.6 v-26.8 a3.6,3.6 0 0 1 3.6,-3.6 z M46.6,36.6 a1.8,1.8 0 0 0 -1.8,1.8 v25.2 a1.8,1.8 0 0 0 1.8,1.8 h14.8 a1.8,1.8 0 0 0 1.8,-1.8 v-25.2 a1.8,1.8 0 0 0 -1.8,-1.8 z" />
-    </group>
+        <!-- Back card 2 exposed left+top+bottom rim tucked cleanly under card 3 -->
+        <group
+            android:pivotX="54"
+            android:pivotY="70"
+            android:rotation="-13">
+            <path
+                android:fillColor="#000000"
+                android:pathData="M51.2,34 H45.6 A3.6,3.6 0 0 0 42,37.6 V64.4 A3.6,3.6 0 0 0 45.6,68 H55.5 V65.4 H46.4 A1.8,1.8 0 0 1 44.6,63.6 V38.4 A1.8,1.8 0 0 1 46.4,36.6 H51.2 Z" />
+        </group>
 
-    <group
-        android:pivotX="54"
-        android:pivotY="70"
-        android:rotation="1">
-        <path
-            android:fillColor="#000000"
-            android:fillType="evenOdd"
-            android:pathData="M45.6,34 h16.8 a3.6,3.6 0 0 1 3.6,3.6 v26.8 a3.6,3.6 0 0 1 -3.6,3.6 h-16.8 a3.6,3.6 0 0 1 -3.6,-3.6 v-26.8 a3.6,3.6 0 0 1 3.6,-3.6 z M46.6,36.6 a1.8,1.8 0 0 0 -1.8,1.8 v25.2 a1.8,1.8 0 0 0 1.8,1.8 h14.8 a1.8,1.8 0 0 0 1.8,-1.8 v-25.2 a1.8,1.8 0 0 0 -1.8,-1.8 z" />
-    </group>
+        <!-- Back card 3 exposed left+top+bottom rim tucked cleanly under card 4 -->
+        <group
+            android:pivotX="54"
+            android:pivotY="70"
+            android:rotation="1">
+            <path
+                android:fillColor="#000000"
+                android:pathData="M51.5,34 H45.6 A3.6,3.6 0 0 0 42,37.6 V64.4 A3.6,3.6 0 0 0 45.6,68 H55.5 V65.4 H46.4 A1.8,1.8 0 0 1 44.6,63.6 V38.4 A1.8,1.8 0 0 1 46.4,36.6 H51.5 Z" />
+        </group>
 
-    <group
-        android:pivotX="54"
-        android:pivotY="70"
-        android:rotation="16">
-        <path
-            android:fillColor="#000000"
-            android:fillType="evenOdd"
-            android:pathData="M45.6,34 h16.8 a3.6,3.6 0 0 1 3.6,3.6 v26.8 a3.6,3.6 0 0 1 -3.6,3.6 h-16.8 a3.6,3.6 0 0 1 -3.6,-3.6 v-26.8 a3.6,3.6 0 0 1 3.6,-3.6 z M54,42.5 C54,42.5 46.2,49.5 46.2,54.6 C46.2,57.5 48.4,59.5 51.0,59.5 C52.2,59.5 53.1,59.0 53.5,58.2 L51.7,62.8 L56.3,62.8 L54.5,58.2 C54.9,59.0 55.8,59.5 57.0,59.5 C59.6,59.5 61.8,57.5 61.8,54.6 C61.8,49.5 54,42.5 54,42.5 Z" />
+        <!-- Front card with clean Spade cutout -->
+        <group
+            android:pivotX="54"
+            android:pivotY="70"
+            android:rotation="16">
+            <path
+                android:fillColor="#000000"
+                android:fillType="evenOdd"
+                android:pathData="M45.6,34 h16.8 a3.6,3.6 0 0 1 3.6,3.6 v26.8 a3.6,3.6 0 0 1 -3.6,3.6 h-16.8 a3.6,3.6 0 0 1 -3.6,-3.6 v-26.8 a3.6,3.6 0 0 1 3.6,-3.6 z M54,42.5 C54,42.5 46.2,49.5 46.2,54.6 C46.2,57.5 48.4,59.5 51.0,59.5 C52.2,59.5 53.1,59.0 53.5,58.2 L51.7,62.8 L56.3,62.8 L54.5,58.2 C54.9,59.0 55.8,59.5 57.0,59.5 C59.6,59.5 61.8,57.5 61.8,54.6 C61.8,49.5 54,42.5 54,42.5 Z" />
+        </group>
     </group>
 </vector>

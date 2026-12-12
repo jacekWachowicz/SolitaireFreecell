@@ -12,11 +12,12 @@ enum class CardColor {
 enum class Suit(
     val color: CardColor,
     val symbol: String,
+    val emoji: String,
 ) {
-    SPADES(CardColor.BLACK, "♠"),
-    HEARTS(CardColor.RED, "♥"),
-    CLUBS(CardColor.BLACK, "♣"),
-    DIAMONDS(CardColor.RED, "♦"),
+    SPADES(CardColor.BLACK, "♠", "♠\uFE0F"),
+    HEARTS(CardColor.RED, "♥", "♥\uFE0F"),
+    CLUBS(CardColor.BLACK, "♣", "♣\uFE0F"),
+    DIAMONDS(CardColor.RED, "♦", "♦\uFE0F"),
 }
 
 @Serializable
