@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
                         applyStatusBarVisibility(hidden = false)
                         backProgressAnim.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 160, easing = emphasizedEasing),
+                            animationSpec = tween(durationMillis = 320, easing = emphasizedEasing),
                         )
                         viewModel.setZenMode(false)
                     } else {

@@ -214,7 +214,7 @@ fun GameScreen(
             hudAnim.animateTo(
                 targetValue = if (isZenMode) 0f else 1f,
                 animationSpec = tween(
-                    durationMillis = 220,
+                    durationMillis = if (isZenMode) 400 else 280,
                     easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f),
                 ),
             )
