@@ -124,9 +124,9 @@ fun HomeScreen(
         ) {
             val isLandscape = maxWidth > maxHeight
             val heroHeight = if (isLandscape) {
-                148.dp
+                144.dp
             } else {
-                (maxHeight * 0.38f).coerceIn(220.dp, 360.dp)
+                (maxHeight * 0.27f).coerceIn(205.dp, 260.dp)
             }
 
             Column(
@@ -136,7 +136,7 @@ fun HomeScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Samsung One UI Reachability Top Hero Header with orbiting mini-card pill border
+                // Samsung One UI Reachability Top Hero Header centered between top safe area and panel
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,7 +149,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .statusBarsPadding()
                             .displayCutoutPadding()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
                     ) {
                         HeroCardOrbitPill(
                             controller = orbitController,
@@ -303,7 +303,7 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = appString(R.string.choose_difficulty),
@@ -394,7 +394,7 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(22.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
 

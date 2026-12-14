@@ -1,7 +1,7 @@
 package com.solitaire.freecell.ui.home
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -15,12 +15,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -39,16 +39,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solitaire.freecell.domain.model.Card
-import com.solitaire.freecell.domain.model.CardColor
 import com.solitaire.freecell.domain.model.Rank
 import com.solitaire.freecell.domain.model.Suit
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
 import com.solitaire.freecell.ui.components.MiniPlayingCardView
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -94,11 +94,11 @@ data class FallingOrbitCard(
 )
 
 @Stable
-class HomeOrbitController {
-    var orbitPhase by mutableFloatStateOf(0f)
-    val slotCards = mutableStateListOf<Card>().apply { addAll(OrbitInitialCards) }
-    val fallenSlotIndices = mutableStateListOf<Int>()
-    val flipProgressMap = mutableStateMapOf<Int, Float>()
+class HomeOrbitController(
+    private val scope: CoroutineScope,
+) {
+    val slotCards = OrbitInitialCards
+    val slotAlphas = mutableStateMapOf<Int, Float>()
     val fallingCards = mutableStateListOf<FallingOrbitCard>()
     private var nextFallId = 1L
 
@@ -110,10 +110,12 @@ class HomeOrbitController {
         density: Density,
         nowNanos: Long,
     ) {
-        if (slotIndex in fallenSlotIndices || slotIndex !in slotCards.indices) return
+        if (slotIndex !in slotCards.indices) return
+        val currentAlpha = slotAlphas[slotIndex] ?: 1f
+        if (currentAlpha < 0.99f) return
+
         val card = slotCards[slotIndex]
-        fallenSlotIndices.add(slotIndex)
-        flipProgressMap.remove(slotIndex)
+        slotAlphas[slotIndex] = 0f
 
         val vyPxPerSec = -with(density) { 290.dp.toPx() }
         val vxPxPerSec = with(density) { Random.nextInt(-75, 76).dp.toPx() }
@@ -133,76 +135,28 @@ class HomeOrbitController {
                 startTimeNanos = nowNanos,
             ),
         )
-    }
 
-    fun pickReplacementCard(slotIndex: Int): Card {
-        val targetColor = if (slotIndex % 2 == 0) CardColor.BLACK else CardColor.RED
-        val size = slotCards.size
-        val current = slotCards.getOrNull(slotIndex)
-        val prev = slotCards.getOrNull((slotIndex - 1 + size) % size)
-        val next = slotCards.getOrNull((slotIndex + 1) % size)
-        val candidates = Card.fullDeck().filter { card ->
-            card.color == targetColor && card != current && card != prev && card != next
-        }
-        val preferred = candidates.filter { it.rank == Rank.ACE || it.rank.value >= Rank.JACK.value }
-        return if (preferred.isNotEmpty() && Random.nextFloat() < 0.5f) {
-            preferred.random()
-        } else {
-            candidates.random()
+        scope.launch {
+            delay(3200L)
+            val fadeAnim = Animatable(0f)
+            try {
+                fadeAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 550, easing = LinearEasing),
+                ) {
+                    slotAlphas[slotIndex] = value
+                }
+            } finally {
+                slotAlphas.remove(slotIndex)
+            }
         }
     }
 }
 
 @Composable
-fun rememberHomeOrbitController(isHomeVisible: Boolean): HomeOrbitController {
-    val controller = remember { HomeOrbitController() }
-
-    LaunchedEffect(isHomeVisible) {
-        if (!isHomeVisible) return@LaunchedEffect
-        var lastNanos = 0L
-        while (isActive) {
-            withFrameNanos { frameNanos ->
-                if (lastNanos != 0L) {
-                    val dtSec = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                    controller.orbitPhase = (controller.orbitPhase + dtSec / 18f) % 1f
-                }
-                lastNanos = frameNanos
-            }
-        }
-    }
-
-    LaunchedEffect(isHomeVisible) {
-        if (!isHomeVisible) return@LaunchedEffect
-        val flipAnim = Animatable(0f)
-        while (isActive) {
-            delay(2100L)
-            val availableSlots = controller.slotCards.indices.filter { it !in controller.fallenSlotIndices }
-            if (availableSlots.isEmpty()) continue
-            val targetSlot = availableSlots.random()
-            try {
-                flipAnim.snapTo(0f)
-                flipAnim.animateTo(
-                    targetValue = 0.5f,
-                    animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                ) {
-                    controller.flipProgressMap[targetSlot] = value
-                }
-                if (targetSlot !in controller.fallenSlotIndices) {
-                    controller.slotCards[targetSlot] = controller.pickReplacementCard(targetSlot)
-                }
-                flipAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                ) {
-                    controller.flipProgressMap[targetSlot] = value
-                }
-            } finally {
-                controller.flipProgressMap.remove(targetSlot)
-            }
-        }
-    }
-
-    return controller
+fun rememberHomeOrbitController(): HomeOrbitController {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { HomeOrbitController(scope) }
 }
 
 private fun samplePillPoint(
@@ -255,19 +209,19 @@ fun HeroCardOrbitPill(
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        val cardWidth = if (isLandscape) 20.dp else 27.dp
+        val cardWidth = if (isLandscape) 17.dp else 21.dp
         val cardHeight = cardWidth / CARD_ASPECT_RATIO
         val pillWidth = if (isLandscape) {
-            (maxWidth * 0.56f).coerceIn(248.dp, 324.dp)
+            (maxWidth * 0.56f).coerceIn(244.dp, 320.dp)
         } else {
-            (maxWidth - 16.dp).coerceIn(292.dp, 368.dp)
+            (maxWidth - 20.dp).coerceIn(288.dp, 368.dp)
         }
-        val pillHeight = if (isLandscape) 96.dp else 136.dp
+        val pillHeight = if (isLandscape) 86.dp else 118.dp
         val radiusDp = pillHeight * 0.5f
         val straightDp = (pillWidth - pillHeight).coerceAtLeast(0.dp)
         val perimeterDp = straightDp * 2f + (PI.toFloat() * pillHeight.value).dp
 
-        val rawCount = (perimeterDp / (cardWidth + 11.dp)).toInt().coerceIn(14, 24)
+        val rawCount = (perimeterDp / (cardHeight + 9.dp)).toInt().coerceIn(12, 24)
         val evenCount = if (rawCount % 2 != 0) rawCount - 1 else rawCount
         val cardCount = evenCount.coerceAtMost(controller.slotCards.size)
 
@@ -280,9 +234,20 @@ fun HeroCardOrbitPill(
         val perimeterPx = 2f * straightPx + (2.0 * PI * radiusPx).toFloat()
 
         val outerWidthDp = pillWidth + cardHeight
-        val outerHeightDp = pillHeight + cardHeight
+        val outerHeightDp = pillHeight + maxOf(cardWidth, cardHeight)
         val outerWidthPx = pillWidthPx + cardHeightPx
-        val outerHeightPx = pillHeightPx + cardHeightPx
+        val outerHeightPx = pillHeightPx + maxOf(cardWidthPx, cardHeightPx)
+
+        val slotPoints = remember(cardCount, straightPx, radiusPx, perimeterPx) {
+            List(cardCount) { index ->
+                val baseDistancePx = (index.toFloat() / cardCount.toFloat()) * perimeterPx
+                samplePillPoint(
+                    distancePx = baseDistancePx,
+                    straightPx = straightPx,
+                    radiusPx = radiusPx,
+                )
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -290,7 +255,7 @@ fun HeroCardOrbitPill(
                 .onGloballyPositioned { coords ->
                     pillCenterInRoot = coords.boundsInRoot().center
                 }
-                .pointerInput(cardCount, pillWidthPx, pillHeightPx, isLandscape) {
+                .pointerInput(slotPoints, outerWidthPx, outerHeightPx, cardWidthPx, cardHeightPx) {
                     detectTapGestures { tapOffset ->
                         val relTap = Offset(
                             x = tapOffset.x - outerWidthPx * 0.5f,
@@ -300,16 +265,11 @@ fun HeroCardOrbitPill(
                         var bestIndex = -1
                         var bestDist = maxHitDist
                         var bestPoint = Triple(0f, 0f, 0f)
-                        val currentPhase = controller.orbitPhase
 
-                        for (index in 0 until cardCount) {
-                            if (index in controller.fallenSlotIndices) continue
-                            val baseDistancePx = (index.toFloat() / cardCount.toFloat()) * perimeterPx
-                            val pt = samplePillPoint(
-                                distancePx = baseDistancePx + currentPhase * perimeterPx,
-                                straightPx = straightPx,
-                                radiusPx = radiusPx,
-                            )
+                        for (index in slotPoints.indices) {
+                            val currentAlpha = controller.slotAlphas[index] ?: 1f
+                            if (currentAlpha < 0.99f) continue
+                            val pt = slotPoints[index]
                             val d = hypot(relTap.x - pt.first, relTap.y - pt.second)
                             if (d < bestDist) {
                                 bestDist = d
@@ -326,7 +286,7 @@ fun HeroCardOrbitPill(
                                 slotIndex = bestIndex,
                                 cardWidth = cardWidth,
                                 startPosInHome = startPosInHome,
-                                startRotationDeg = bestPoint.third,
+                                startRotationDeg = bestPoint.third + 90f,
                                 density = density,
                                 nowNanos = System.nanoTime(),
                             )
@@ -347,10 +307,11 @@ fun HeroCardOrbitPill(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            for (index in 0 until cardCount) {
-                if (index in controller.fallenSlotIndices) continue
+            for (index in slotPoints.indices) {
+                val cardAlpha = controller.slotAlphas[index] ?: 1f
+                if (cardAlpha <= 0.005f) continue
                 val card = controller.slotCards[index]
-                val baseDistancePx = (index.toFloat() / cardCount.toFloat()) * perimeterPx
+                val pt = slotPoints[index]
 
                 MiniPlayingCardView(
                     card = card,
@@ -358,21 +319,10 @@ fun HeroCardOrbitPill(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .graphicsLayer {
-                            val distPx = baseDistancePx + controller.orbitPhase * perimeterPx
-                            val (xPx, yPx, tangentDeg) = samplePillPoint(
-                                distancePx = distPx,
-                                straightPx = straightPx,
-                                radiusPx = radiusPx,
-                            )
-                            val flip = controller.flipProgressMap[index]
-                            val flipScaleX = if (flip != null) abs(1f - 2f * flip) else 1f
-                            val flipAlpha = if (flip != null) 0.25f + 0.75f * flipScaleX else 1f
-
-                            translationX = xPx
-                            translationY = yPx
-                            rotationZ = tangentDeg
-                            scaleX = flipScaleX.coerceAtLeast(0.02f)
-                            alpha = flipAlpha
+                            translationX = pt.first
+                            translationY = pt.second
+                            rotationZ = pt.third + 90f
+                            alpha = cardAlpha
                         },
                 )
             }
@@ -381,8 +331,8 @@ fun HeroCardOrbitPill(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(
-                        horizontal = radiusDp * 0.62f,
-                        vertical = if (isLandscape) 14.dp else 18.dp,
+                        horizontal = radiusDp * 0.55f,
+                        vertical = if (isLandscape) 12.dp else 16.dp,
                     ),
                 contentAlignment = Alignment.Center,
             ) {

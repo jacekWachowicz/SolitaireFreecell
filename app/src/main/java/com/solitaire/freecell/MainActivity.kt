@@ -240,8 +240,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val isHomeVisible = uiState.currentScreen == AppScreen.HOME || showPredictiveOverlay
-                    val homeOrbitController = rememberHomeOrbitController(isHomeVisible = isHomeVisible)
+                    val homeOrbitController = rememberHomeOrbitController()
 
                     Box(
                         modifier = Modifier
