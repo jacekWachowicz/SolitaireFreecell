@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.LevelProgress
@@ -57,12 +59,17 @@ fun LevelsRoadmapDialog(
     val colors = MaterialTheme.colorScheme
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = colors.surfaceContainerHigh,
             tonalElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 460.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -204,81 +211,107 @@ private fun RanksTabContent(
                 border = border,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(tierColor.copy(alpha = if (isUnlocked) 1f else 0.35f)),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = if (isUnlocked && !isCurrent) Icons.Rounded.Check else Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(tierColor.copy(alpha = if (isUnlocked) 1f else 0.35f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isUnlocked && !isCurrent) Icons.Rounded.Check else Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
 
-                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = tierLabel(tier),
                             color = colors.onSurface,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            text = "$levelRangeText · ${appString(R.string.xp_total_threshold, thresholdXp)}",
-                            color = colors.onSurfaceVariant,
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+
+                        if (isCurrent || isUnlocked) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isCurrent) colors.primary else colors.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = appString(
+                                        if (isCurrent) R.string.current_rank_badge else R.string.unlocked_badge,
+                                    ),
+                                    color = if (isCurrent) colors.onPrimary else colors.onSecondaryContainer,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    val pillBg = when {
-                        isCurrent -> colors.primary
-                        isUnlocked -> colors.secondaryContainer
-                        else -> colors.surfaceContainerHigh
-                    }
-                    val pillTextColor = when {
-                        isCurrent -> colors.onPrimary
-                        isUnlocked -> colors.onSecondaryContainer
-                        else -> colors.onSurfaceVariant
-                    }
-                    val statusLabel = when {
-                        isCurrent -> appString(R.string.current_rank_badge)
-                        isUnlocked -> appString(R.string.unlocked_badge)
-                        else -> appString(
-                            R.string.xp_remaining_label,
-                            (thresholdXp - levelProgress.totalXp).coerceAtLeast(0L),
-                        )
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = pillBg,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = statusLabel,
-                            color = pillTextColor,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = levelRangeText,
+                            color = colors.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                         )
+                        Text(
+                            text = appString(R.string.xp_total_threshold, thresholdXp),
+                            color = colors.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
+
+                    if (!isUnlocked) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        val remainingXp = (thresholdXp - levelProgress.totalXp).coerceAtLeast(0L)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.surfaceContainerHigh,
+                            ) {
+                                Text(
+                                    text = appString(R.string.xp_remaining_label, remainingXp),
+                                    color = colors.primary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -329,46 +362,77 @@ private fun LevelsTabContent(
                     border = if (isCurrent) BorderStroke(1.2.dp, colors.primary) else null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(tierColor.copy(alpha = if (isReached) 1f else 0.45f)),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${appString(R.string.level_label, lvl)} · ${tierLabel(tier)}",
-                                color = if (isCurrent) colors.onPrimaryContainer else colors.onSurface,
-                                fontSize = 13.sp,
-                                fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(tierColor.copy(alpha = if (isReached) 1f else 0.45f)),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = appString(R.string.level_label, lvl),
+                                    color = if (isCurrent) colors.onPrimaryContainer else colors.onSurface,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = tierColor.copy(alpha = if (isCurrent) 0.22f else 0.14f),
+                            ) {
+                                Text(
+                                    text = tierLabel(tier),
+                                    color = if (isCurrent) colors.onPrimaryContainer else tierColor,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
                                 text = appString(R.string.xp_total_threshold, thresholdXp),
                                 color = if (isCurrent) {
-                                    colors.onPrimaryContainer.copy(alpha = 0.8f)
+                                    colors.onPrimaryContainer.copy(alpha = 0.85f)
                                 } else {
                                     colors.onSurfaceVariant
                                 },
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
+                            )
+                            Text(
+                                text = appString(R.string.xp_for_level_step, stepXp),
+                                color = if (isCurrent) colors.onPrimaryContainer else colors.primary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
-                        Text(
-                            text = appString(R.string.xp_for_level_step, stepXp),
-                            color = if (isCurrent) colors.onPrimaryContainer else colors.primary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
                     }
                 }
             }

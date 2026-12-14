@@ -31,7 +31,6 @@ import com.solitaire.freecell.ui.components.PlayingCardView
 import com.solitaire.freecell.ui.components.rememberIsPowerSaveMode
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 internal fun computeTableauStepDp(
@@ -91,6 +90,12 @@ private fun computeCardGridCoords(tableau: List<List<Card>>): Map<Int, Pair<Int,
     return result
 }
 
+private fun riffleSlotForCard(cardId: Int): Int {
+    val isLeftHalf = cardId < 26
+    val packetIdx = if (isLeftHalf) cardId else cardId - 26
+    return packetIdx * 2 + if (isLeftHalf) 0 else 1
+}
+
 private data class CardPose(
     val x: Float,
     val y: Float,
@@ -103,33 +108,58 @@ private fun computeGatherRifflePose(
     startPos: Offset,
     centerX: Float,
     centerY: Float,
-    cardWidthPx: Float,
-    rippleAmpPx: Float,
-    stackStepPx: Float,
+    wideOffsetPx: Float,
+    riffleArcHeightPx: Float,
+    splitArcHeightPx: Float,
+    centerStackStepPx: Float,
+    packetFanPx: Float,
 ): CardPose {
-    val gatherT = FastOutSlowInEasing.transform((animTimeSec / 0.24f).coerceIn(0f, 1f))
-    val waveTime = (animTimeSec - 0.24f).coerceAtLeast(0f)
-    val theta = waveTime * (2.0 * PI / 0.78).toFloat()
-    val waveRamp = FastOutSlowInEasing.transform((waveTime / 0.14f).coerceIn(0f, 1f))
-
     val isLeftHalf = cardId < 26
     val packetIdx = if (isLeftHalf) cardId else cardId - 26
+    val riffleSlot = riffleSlotForCard(cardId)
     val halfSign = if (isLeftHalf) -1f else 1f
 
-    val breathe = (cos(theta) + 1f) * 0.5f // 1 at waveTime=0 -> smoothly oscillates down to 0 and back
-    val spreadX = cardWidthPx * (0.62f - (1f - breathe) * 0.40f * waveRamp)
-    val rippleY = sin(theta - packetIdx * 0.16f) * rippleAmpPx * waveRamp
-    val deckStackY = (packetIdx - 12.5f) * stackStepPx
+    val fanOffset = (packetIdx - 12.5f) * packetFanPx
+    val splitX = centerX + halfSign * wideOffsetPx + fanOffset
+    val splitY = centerY + (12.5f - packetIdx) * (centerStackStepPx * 1.4f)
+    val splitRot = halfSign * 14f
 
-    val riffleX = centerX + halfSign * spreadX
-    val riffleY = centerY + deckStackY + rippleY
-    val riffleRot = halfSign * (5f + sin(theta - packetIdx * 0.12f) * 1.5f * waveRamp)
+    val gatherDuration = 0.22f
+    if (animTimeSec < gatherDuration) {
+        val gatherT = FastOutSlowInEasing.transform((animTimeSec / gatherDuration).coerceIn(0f, 1f))
+        return CardPose(
+            x = startPos.x + (splitX - startPos.x) * gatherT,
+            y = startPos.y + (splitY - startPos.y) * gatherT,
+            rotationDeg = splitRot * gatherT,
+        )
+    }
 
-    return CardPose(
-        x = startPos.x + (riffleX - startPos.x) * gatherT,
-        y = startPos.y + (riffleY - startPos.y) * gatherT,
-        rotationDeg = riffleRot * gatherT,
-    )
+    val cycleDuration = 0.96f
+    val cycleT = ((animTimeSec - gatherDuration) % cycleDuration) / cycleDuration
+    val mergedX = centerX
+    val mergedY = centerY - riffleSlot * centerStackStepPx
+
+    return if (cycleT < 0.64f) {
+        // Beat 1: Sequential interleaved riffle from wide left/right halves into center
+        val cardStart = (riffleSlot / 51f) * 0.42f
+        val cardDur = 0.22f
+        val cardT = FastOutSlowInEasing.transform(((cycleT - cardStart) / cardDur).coerceIn(0f, 1f))
+        val arcLift = sin(cardT * PI.toFloat()) * riffleArcHeightPx
+        CardPose(
+            x = splitX + (mergedX - splitX) * cardT,
+            y = splitY + (mergedY - splitY) * cardT - arcLift,
+            rotationDeg = splitRot * (1f - cardT),
+        )
+    } else {
+        // Beat 2: Split back out cleanly from center to wide left/right packets
+        val splitT = FastOutSlowInEasing.transform(((cycleT - 0.64f) / 0.36f).coerceIn(0f, 1f))
+        val arcLift = sin(splitT * PI.toFloat()) * splitArcHeightPx
+        CardPose(
+            x = mergedX + (splitX - mergedX) * splitT,
+            y = mergedY + (splitY - mergedY) * splitT - arcLift,
+            rotationDeg = splitRot * splitT,
+        )
+    }
 }
 
 @Composable
@@ -259,10 +289,13 @@ fun BoardShuffleLayer(
 
     val cardHeightPx = with(density) { cardHeight.toPx() }
     val availHeightPx = with(density) { availableTableauHeight.toPx() }
-    val rippleAmpPx = with(density) { 6.dp.toPx() }
-    val stackStepPx = with(density) { 0.45.dp.toPx() }
+    val wideOffsetPx = (boardWidthPx * 0.27f).coerceAtLeast(cardWidthPx * 1.45f)
+    val riffleArcHeightPx = with(density) { 46.dp.toPx() }
+    val splitArcHeightPx = with(density) { 14.dp.toPx() }
+    val centerStackStepPx = with(density) { 0.28.dp.toPx() }
+    val packetFanPx = with(density) { 0.6.dp.toPx() }
     val centerX = (boardWidthPx - cardWidthPx) * 0.5f
-    val centerY = (availHeightPx * 0.34f - cardHeightPx * 0.5f).coerceAtLeast(cardHeightPx * 0.12f)
+    val centerY = (availHeightPx * 0.36f - cardHeightPx * 0.5f).coerceAtLeast(cardHeightPx * 0.20f)
 
     var animTimeSec by remember(shuffleGenerationId) { mutableFloatStateOf(0f) }
     var isDealingOut by remember(shuffleGenerationId) { mutableStateOf(false) }
@@ -288,11 +321,13 @@ fun BoardShuffleLayer(
             }
         } else {
             val curTime = animTimeSec
+            val curBoardW = latestBoardWidthPx
             val curWidthPx = latestCardWidthPx
-            val curCenterX = (latestBoardWidthPx - curWidthPx) * 0.5f
+            val curWideOffsetPx = (curBoardW * 0.27f).coerceAtLeast(curWidthPx * 1.45f)
+            val curCenterX = (curBoardW - curWidthPx) * 0.5f
             val curCardHeightPx = with(density) { latestCardHeight.toPx() }
             val curAvailHeightPx = with(density) { latestAvailHeight.toPx() }
-            val curCenterY = (curAvailHeightPx * 0.34f - curCardHeightPx * 0.5f).coerceAtLeast(curCardHeightPx * 0.12f)
+            val curCenterY = (curAvailHeightPx * 0.36f - curCardHeightPx * 0.5f).coerceAtLeast(curCardHeightPx * 0.20f)
 
             val snapshots = HashMap<Int, CardPose>(52)
             for (card in deck) {
@@ -303,16 +338,18 @@ fun BoardShuffleLayer(
                     startPos = startPos,
                     centerX = curCenterX,
                     centerY = curCenterY,
-                    cardWidthPx = curWidthPx,
-                    rippleAmpPx = rippleAmpPx,
-                    stackStepPx = stackStepPx,
+                    wideOffsetPx = curWideOffsetPx,
+                    riffleArcHeightPx = riffleArcHeightPx,
+                    splitArcHeightPx = splitArcHeightPx,
+                    centerStackStepPx = centerStackStepPx,
+                    packetFanPx = packetFanPx,
                 )
             }
             dealStartPoses = snapshots
             val resolvedFinal = latestFinalTableau
             finalSlots = computeCardSlotsPx(
                 tableau = resolvedFinal,
-                boardWidthPx = latestBoardWidthPx,
+                boardWidthPx = curBoardW,
                 cardWidthPx = curWidthPx,
                 cardHeight = latestCardHeight,
                 availableTableauHeight = latestAvailHeight,
@@ -336,7 +373,7 @@ fun BoardShuffleLayer(
             val fixedZ = if (isDealingOut) {
                 finalSlots[card.id]?.second ?: 0f
             } else {
-                unshuffledSlots[card.id]?.second ?: 0f
+                riffleSlotForCard(card.id).toFloat()
             }
 
             PlayingCardView(
@@ -354,9 +391,11 @@ fun BoardShuffleLayer(
                                 startPos = startPos,
                                 centerX = centerX,
                                 centerY = centerY,
-                                cardWidthPx = cardWidthPx,
-                                rippleAmpPx = rippleAmpPx,
-                                stackStepPx = stackStepPx,
+                                wideOffsetPx = wideOffsetPx,
+                                riffleArcHeightPx = riffleArcHeightPx,
+                                splitArcHeightPx = splitArcHeightPx,
+                                centerStackStepPx = centerStackStepPx,
+                                packetFanPx = packetFanPx,
                             )
                             translationX = pose.x
                             translationY = pose.y

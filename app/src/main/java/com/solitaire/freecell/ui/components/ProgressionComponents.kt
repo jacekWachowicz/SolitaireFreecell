@@ -141,41 +141,21 @@ fun XpProgressBar(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
+        Text(
+            text = "${appString(R.string.level_label, progress.level)} · ${tierLabel(progress.tier)}",
+            color = colors.onSurface,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "${appString(R.string.level_label, progress.level)} · ${tierLabel(progress.tier)}",
-                color = colors.onSurface,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp),
-            )
-            Text(
-                text = appString(
-                    R.string.xp_progress_label,
-                    progress.currentLevelXp,
-                    progress.xpRequiredForNextLevel,
-                ),
-                color = colors.primary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
+        )
+        Spacer(modifier = Modifier.height(5.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(10.dp)
+                .height(9.dp)
                 .clip(RoundedCornerShape(50))
                 .background(colors.surfaceContainerHighest),
         ) {
@@ -185,6 +165,24 @@ fun XpProgressBar(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(50))
                     .background(colors.primary),
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Text(
+                text = appString(
+                    R.string.xp_progress_label,
+                    progress.currentLevelXp,
+                    progress.xpRequiredForNextLevel,
+                ),
+                color = colors.primary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }
