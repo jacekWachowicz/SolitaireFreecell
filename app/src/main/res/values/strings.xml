@@ -19,6 +19,7 @@
     <string name="deal_number_short">Deal #%d</string>
     <string name="choose_difficulty">Choose Difficulty</string>
     <string name="preparing_deal">Preparing deal…</string>
+    <string name="preparing_board">Preparing board…</string>
     <string name="wins_summary">%1$d wins (%2$d%%)</string>
 
     <!-- Difficulties -->

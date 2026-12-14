@@ -97,7 +97,6 @@ import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardLocation
 import com.solitaire.freecell.domain.model.GameState
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
-import com.solitaire.freecell.ui.components.CardShuffleLoadingOverlay
 import com.solitaire.freecell.ui.components.EmptySlotView
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.PlayingCardView
@@ -168,6 +167,7 @@ fun GameScreen(
     onHint: () -> Unit,
     onAutoComplete: () -> Unit,
     onToggleZenMode: () -> Unit,
+    onDealShuffleFinished: (Long) -> Unit,
     onOpenNewGameDialog: () -> Unit,
     onStartNextDeal: () -> Unit,
     onRestartDeal: () -> Unit,
@@ -199,10 +199,19 @@ fun GameScreen(
     var showVictoryDialog by remember(uiState.victoryAward) { mutableStateOf(false) }
     var victoryCascadeSkipped by remember(uiState.victoryAward) { mutableStateOf(false) }
 
+    val isShuffleActive = uiState.isGeneratingDeal || uiState.shuffleGenerationId > 0L
+
     val currentGameState by rememberUpdatedState(game)
     val currentOnCardTapped by rememberUpdatedState(onCardTapped)
     val currentOnCardDropped by rememberUpdatedState(onCardDropped)
-    val currentIsBusy by rememberUpdatedState(uiState.isAutoCompleting || uiState.isGeneratingDeal)
+    val currentIsBusy by rememberUpdatedState(uiState.isAutoCompleting || isShuffleActive)
+
+    LaunchedEffect(uiState.shuffleGenerationId) {
+        if (uiState.shuffleGenerationId > 0L) {
+            activeFlights.clear()
+            activeDrag = null
+        }
+    }
 
     // Unified HUD reveal fraction [0f = Zen, 1f = Full HUD] shared between toggle and predictive back
     val hudAnim = remember { Animatable(if (isZenMode) 0f else 1f) }
@@ -440,6 +449,7 @@ fun GameScreen(
                             LandscapeTopHud(
                                 uiState = uiState,
                                 game = game,
+                                isPreparingBoard = isShuffleActive,
                                 showHintPenalty = showHintPenaltyBadge,
                                 menuExpanded = menuExpanded,
                                 onMenuToggle = { menuExpanded = it },
@@ -454,6 +464,7 @@ fun GameScreen(
                             PortraitTopHud(
                                 uiState = uiState,
                                 game = game,
+                                isPreparingBoard = isShuffleActive,
                                 compact = isCompactHeight,
                                 showHintPenalty = showHintPenaltyBadge,
                                 onNavigateHome = onNavigateHome,
@@ -547,6 +558,7 @@ fun GameScreen(
                                                 modifier = Modifier
                                                     .fillMaxSize()
                                                     .clickable(
+                                                        enabled = !isShuffleActive,
                                                         interactionSource = remember { MutableInteractionSource() },
                                                         indication = null,
                                                         onClick = { onEmptySlotTapped(loc) },
@@ -647,6 +659,7 @@ fun GameScreen(
                                                 modifier = Modifier
                                                     .fillMaxSize()
                                                     .clickable(
+                                                        enabled = !isShuffleActive,
                                                         interactionSource = remember { MutableInteractionSource() },
                                                         indication = null,
                                                         onClick = { onEmptySlotTapped(loc) },
@@ -710,65 +723,62 @@ fun GameScreen(
                                 color = colors.outlineVariant.copy(alpha = 0.55f),
                             )
 
-                            // Tableau: 8 Columns
-                            Row(
+                            // Tableau: 8 Columns (+ live on-board shuffle layer during deal prep)
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                for (colIdx in 0 until GameState.TABLEAU_COLUMN_COUNT) {
-                                    val loc = CardLocation.Tableau(colIdx)
-                                    val columnCards = game.tableau[colIdx]
-                                    val dragForThisColumn = activeDrag?.takeIf { it.from == loc }
-                                    val dragStartIndex = dragForThisColumn?.cardIndex ?: Int.MAX_VALUE
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    for (colIdx in 0 until GameState.TABLEAU_COLUMN_COUNT) {
+                                        val loc = CardLocation.Tableau(colIdx)
+                                        val columnCards = game.tableau[colIdx]
+                                        val dragForThisColumn = activeDrag?.takeIf { it.from == loc }
+                                        val dragStartIndex = dragForThisColumn?.cardIndex ?: Int.MAX_VALUE
 
-                                    val idealStep = if (isLandscape) {
-                                        (cardHeight * 0.31f).coerceIn(16.dp, 26.dp)
-                                    } else {
-                                        (cardHeight * 0.30f).coerceIn(18.dp, 29.dp)
-                                    }
-                                    val step = if (columnCards.size <= 1) {
-                                        idealStep
-                                    } else {
-                                        val minStep = if (isLandscape) 11.dp else 8.dp
-                                        val maxStep = ((availableTableauHeight - cardHeight - 4.dp) / (columnCards.size - 1))
-                                            .coerceAtLeast(minStep)
-                                        minOf(idealStep, maxStep)
-                                    }
-                                    val stepPx = with(density) { step.toPx() }
-                                    tableauColumnStepsPx[colIdx] = stepPx
-                                    if (colIdx == 0) lastOverlapStepPx = stepPx
+                                        val step = computeTableauStepDp(
+                                            columnSize = columnCards.size,
+                                            cardHeight = cardHeight,
+                                            availableTableauHeight = availableTableauHeight,
+                                            isLandscape = isLandscape,
+                                        )
+                                        val stepPx = with(density) { step.toPx() }
+                                        tableauColumnStepsPx[colIdx] = stepPx
+                                        if (colIdx == 0) lastOverlapStepPx = stepPx
 
-                                    val isColumnDropTarget = activeDrag?.hoveredTarget == loc
-                                    val isColumnHintTarget = uiState.activeHint?.to == loc
+                                        val isColumnDropTarget = activeDrag?.hoveredTarget == loc
+                                        val isColumnHintTarget = uiState.activeHint?.to == loc
 
-                                    Box(
-                                        modifier = Modifier
-                                            .width(cardWidth)
-                                            .fillMaxHeight()
-                                            .onGloballyPositioned { coords ->
-                                                slotBounds[loc] = coords.boundsInRoot()
-                                            }
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = { onEmptySlotTapped(loc) },
-                                            ),
-                                    ) {
-                                        EmptySlotView(
-                                            isFoundation = false,
-                                            isDropTarget = isColumnDropTarget && columnCards.isEmpty(),
-                                            isHinted = isColumnHintTarget && columnCards.isEmpty(),
+                                        Box(
                                             modifier = Modifier
                                                 .width(cardWidth)
-                                                .height(cardHeight),
-                                        )
+                                                .fillMaxHeight()
+                                                .onGloballyPositioned { coords ->
+                                                    slotBounds[loc] = coords.boundsInRoot()
+                                                }
+                                                .clickable(
+                                                    enabled = !isShuffleActive,
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    onClick = { onEmptySlotTapped(loc) },
+                                                ),
+                                        ) {
+                                            EmptySlotView(
+                                                isFoundation = false,
+                                                isDropTarget = isColumnDropTarget && columnCards.isEmpty(),
+                                                isHinted = isColumnHintTarget && columnCards.isEmpty(),
+                                                modifier = Modifier
+                                                    .width(cardWidth)
+                                                    .height(cardHeight),
+                                            )
 
-                                        columnCards.forEachIndexed { idx, card ->
-                                            val isCardHiddenByDrag = idx >= dragStartIndex
-                                            val isCardHiddenByFlight = card.id in hiddenFlightCardIds
-                                            val isHidden = isCardHiddenByDrag || isCardHiddenByFlight
+                                            columnCards.forEachIndexed { idx, card ->
+                                                val isCardHiddenByDrag = idx >= dragStartIndex
+                                                val isCardHiddenByFlight = card.id in hiddenFlightCardIds
+                                                val isHidden = isCardHiddenByDrag || isCardHiddenByFlight || isShuffleActive
 
                                             val isSelected = uiState.selected?.let { sel ->
                                                 sel.from == loc && (sel.cardIndex ?: columnCards.lastIndex) <= idx
@@ -841,6 +851,23 @@ fun GameScreen(
                                         }
                                     }
                                 }
+                                }
+
+                                if (isShuffleActive) {
+                                    BoardShuffleLayer(
+                                        shuffleGenerationId = uiState.shuffleGenerationId,
+                                        isGeneratingDeal = uiState.isGeneratingDeal,
+                                        candidateTableau = uiState.shufflingTableau,
+                                        finalTableau = game.tableau,
+                                        boardWidthPx = with(density) { boardWidth.toPx() },
+                                        cardWidth = cardWidth,
+                                        cardHeight = cardHeight,
+                                        cardWidthPx = cardWidthPx,
+                                        availableTableauHeight = availableTableauHeight,
+                                        isLandscape = isLandscape,
+                                        onSettleFinished = onDealShuffleFinished,
+                                    )
+                                }
                             }
                         }
 
@@ -849,6 +876,7 @@ fun GameScreen(
                             uiState.settings.showAutoCompleteButton &&
                             uiState.canAutoComplete &&
                             !uiState.isAutoCompleting &&
+                            !isShuffleActive &&
                             !game.isWon
                         ) {
                             Button(
@@ -871,6 +899,44 @@ fun GameScreen(
                                 )
                             }
                         }
+
+                        // Non-modal Preparing Board status pill while deal solver searches
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = uiState.isGeneratingDeal,
+                            enter = fadeIn(tween(durationMillis = 150)),
+                            exit = fadeOut(tween(durationMillis = 180)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp)
+                                .zIndex(90f),
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.surfaceContainerHigh.copy(alpha = 0.94f),
+                                tonalElevation = 4.dp,
+                                shadowElevation = 6.dp,
+                                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = colors.primary,
+                                    )
+                                    Text(
+                                        text = appString(R.string.preparing_board),
+                                        color = colors.onSurface,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // Bottom Action Bar in Portrait (single unified motion for Zen & Predictive Back)
@@ -882,7 +948,9 @@ fun GameScreen(
                             ),
                         ) {
                             PortraitBottomBar(
-                                canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
+                                isPreparingBoard = isShuffleActive,
+                                canHint = !isShuffleActive && !uiState.isAutoCompleting && !game.isWon,
+                                canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting && !isShuffleActive,
                                 showLabels = !isCompactHeight,
                                 menuExpanded = menuExpanded,
                                 onMenuToggle = { menuExpanded = it },
@@ -901,6 +969,7 @@ fun GameScreen(
                 if (isZenMode) {
                     FilledTonalIconButton(
                         onClick = onToggleZenMode,
+                        enabled = !isShuffleActive,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = colors.surfaceContainerHigh,
                             contentColor = colors.onSurface,
@@ -909,7 +978,7 @@ fun GameScreen(
                             .align(Alignment.BottomEnd)
                             .padding(12.dp)
                             .graphicsLayer {
-                                alpha = 0.55f * (1f - hudFractionProvider())
+                                alpha = (if (isShuffleActive) 0.28f else 0.55f) * (1f - hudFractionProvider())
                             },
                     ) {
                         Icon(
@@ -920,6 +989,7 @@ fun GameScreen(
                 } else if (isLandscape) {
                     FilledTonalIconButton(
                         onClick = onToggleZenMode,
+                        enabled = !isShuffleActive,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = colors.surfaceContainerHigh,
                             contentColor = colors.onSurface,
@@ -928,7 +998,7 @@ fun GameScreen(
                             .align(Alignment.BottomEnd)
                             .padding(12.dp)
                             .graphicsLayer {
-                                alpha = 0.75f * hudFractionProvider()
+                                alpha = (if (isShuffleActive) 0.35f else 0.75f) * hudFractionProvider()
                             },
                     ) {
                         Icon(
@@ -1014,13 +1084,6 @@ fun GameScreen(
             )
         }
 
-        if (uiState.isGeneratingDeal) {
-            CardShuffleLoadingOverlay(
-                previewCards = uiState.shufflingPreviewCards,
-                shuffleTick = uiState.shuffleTick,
-                modifier = Modifier.zIndex(200f),
-            )
-        }
         }
     }
 
@@ -1221,6 +1284,7 @@ private fun DraggableCardContainer(
 private fun PortraitTopHud(
     uiState: MainUiState,
     game: GameState,
+    isPreparingBoard: Boolean,
     compact: Boolean,
     showHintPenalty: Boolean,
     onNavigateHome: () -> Unit,
@@ -1275,7 +1339,7 @@ private fun PortraitTopHud(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "#${game.dealNumber}",
+                            text = if (uiState.isGeneratingDeal || game.dealNumber == 0) "#…" else "#${game.dealNumber}",
                             color = colors.onSurfaceVariant,
                             fontSize = 10.sp,
                             lineHeight = 12.sp,
@@ -1299,12 +1363,17 @@ private fun PortraitTopHud(
                     )
                     IconButton(
                         onClick = onToggleZenMode,
+                        enabled = !isPreparingBoard,
                         modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Fullscreen,
                             contentDescription = appString(R.string.zen_mode),
-                            tint = colors.onSurfaceVariant,
+                            tint = if (isPreparingBoard) {
+                                colors.onSurfaceVariant.copy(alpha = 0.35f)
+                            } else {
+                                colors.onSurfaceVariant
+                            },
                             modifier = Modifier.size(19.dp),
                         )
                     }
@@ -1345,6 +1414,7 @@ private fun PortraitTopHud(
 private fun LandscapeTopHud(
     uiState: MainUiState,
     game: GameState,
+    isPreparingBoard: Boolean,
     showHintPenalty: Boolean,
     menuExpanded: Boolean,
     onMenuToggle: (Boolean) -> Unit,
@@ -1386,7 +1456,11 @@ private fun LandscapeTopHud(
                     )
                 }
                 Text(
-                    text = "${difficultyName(game.difficulty)} #${game.dealNumber}",
+                    text = if (uiState.isGeneratingDeal || game.dealNumber == 0) {
+                        "${difficultyName(game.difficulty)} #…"
+                    } else {
+                        "${difficultyName(game.difficulty)} #${game.dealNumber}"
+                    },
                     color = colors.onSurface,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -1433,31 +1507,42 @@ private fun LandscapeTopHud(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                val canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting && !isPreparingBoard
+                val canHint = !isPreparingBoard && !uiState.isAutoCompleting && !game.isWon
+                val canNewGame = !isPreparingBoard
                 IconButton(
                     onClick = onUndo,
-                    enabled = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting,
+                    enabled = canUndo,
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Undo,
                         contentDescription = appString(R.string.undo),
-                        tint = if (uiState.undoStack.isNotEmpty()) colors.onSurface else colors.onSurface.copy(alpha = 0.35f),
+                        tint = if (canUndo) colors.onSurface else colors.onSurface.copy(alpha = 0.35f),
                         modifier = Modifier.size(19.dp),
                     )
                 }
-                IconButton(onClick = onHint, modifier = Modifier.size(32.dp)) {
+                IconButton(
+                    onClick = onHint,
+                    enabled = canHint,
+                    modifier = Modifier.size(32.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Lightbulb,
                         contentDescription = appString(R.string.hint),
-                        tint = colors.primary,
+                        tint = if (canHint) colors.primary else colors.onSurface.copy(alpha = 0.35f),
                         modifier = Modifier.size(19.dp),
                     )
                 }
-                IconButton(onClick = onOpenNewGameDialog, modifier = Modifier.size(32.dp)) {
+                IconButton(
+                    onClick = onOpenNewGameDialog,
+                    enabled = canNewGame,
+                    modifier = Modifier.size(32.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.AddCircleOutline,
                         contentDescription = appString(R.string.new_game),
-                        tint = colors.onSurface,
+                        tint = if (canNewGame) colors.onSurface else colors.onSurface.copy(alpha = 0.35f),
                         modifier = Modifier.size(19.dp),
                     )
                 }
@@ -1485,6 +1570,8 @@ private fun LandscapeTopHud(
 
 @Composable
 private fun PortraitBottomBar(
+    isPreparingBoard: Boolean,
+    canHint: Boolean,
     canUndo: Boolean,
     showLabels: Boolean,
     menuExpanded: Boolean,
@@ -1514,6 +1601,7 @@ private fun PortraitBottomBar(
             BottomActionButton(
                 icon = Icons.Rounded.AddCircleOutline,
                 label = appString(R.string.new_game),
+                enabled = !isPreparingBoard,
                 showLabel = showLabels,
                 onClick = onNewGame,
                 modifier = Modifier.weight(1f),
@@ -1521,6 +1609,7 @@ private fun PortraitBottomBar(
             BottomActionButton(
                 icon = Icons.Rounded.Lightbulb,
                 label = appString(R.string.hint),
+                enabled = canHint,
                 tint = colors.primary,
                 showLabel = showLabels,
                 onClick = onHint,

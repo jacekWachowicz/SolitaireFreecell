@@ -1,7 +1,6 @@
 package com.solitaire.freecell.ui.home
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,17 +40,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,11 +54,9 @@ import androidx.compose.ui.unit.sp
 import com.solitaire.freecell.R
 import com.solitaire.freecell.data.SavedGameSession
 import com.solitaire.freecell.domain.engine.XpCalculator
-import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
-import com.solitaire.freecell.ui.components.CardShuffleLoadingOverlay
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
@@ -101,9 +93,7 @@ fun HomeScreen(
     profile: PlayerProfile,
     levelProgress: LevelProgress,
     savedGame: SavedGameSession?,
-    isGeneratingDeal: Boolean,
-    shufflingPreviewCards: List<Card> = emptyList(),
-    shuffleTick: Int = 0,
+    isGeneratingDeal: Boolean = false,
     onContinueGame: () -> Unit,
     onStartGame: (Difficulty) -> Unit,
     onOpenStats: () -> Unit,
@@ -135,47 +125,47 @@ fun HomeScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Samsung One UI Reachability Top Hero Header with angled Solitaire board banner
+                // Samsung One UI Reachability Top Hero Header with real-card cascade banner
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(heroHeight),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Angled board artwork fading cleanly to transparent at the bottom
-                    Image(
-                        painter = painterResource(id = R.drawable.home_hero_banner),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0.0f to Color.White.copy(alpha = if (isDark) 0.78f else 0.62f),
-                                        0.50f to Color.White.copy(alpha = if (isDark) 0.84f else 0.68f),
-                                        0.82f to Color.White.copy(alpha = 0.24f),
-                                        1.0f to Color.Transparent,
-                                    ),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            },
+                    HomeHeroCardPattern(
+                        isLandscape = isLandscape,
+                        modifier = Modifier.fillMaxSize(),
                     )
 
-                    // Theme-adaptive veil so hero typography stays legible in both Light and Dark themes
+                    // Two-layer theme-adaptive scrim: vertical table veil + radial spotlight behind title
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to palette.tableCenter.copy(alpha = if (isDark) 0.34f else 0.56f),
-                                    0.45f to palette.tableCenter.copy(alpha = if (isDark) 0.30f else 0.52f),
-                                    0.85f to palette.tableCenter.copy(alpha = if (isDark) 0.14f else 0.28f),
+                                    0.0f to palette.tableCenter.copy(alpha = if (isDark) 0.36f else 0.46f),
+                                    0.48f to palette.tableCenter.copy(alpha = if (isDark) 0.28f else 0.38f),
+                                    0.86f to palette.tableCenter.copy(alpha = if (isDark) 0.10f else 0.16f),
                                     1.0f to Color.Transparent,
                                 ),
-                            ),
+                            )
+                            .drawBehind {
+                                val spotlightCenter = if (isLandscape) {
+                                    Offset(size.width * 0.24f, size.height * 0.50f)
+                                } else {
+                                    Offset(size.width * 0.50f, size.height * 0.46f)
+                                }
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        0.0f to palette.tableCenter.copy(alpha = if (isDark) 0.90f else 0.88f),
+                                        0.45f to palette.tableCenter.copy(alpha = 0.70f),
+                                        0.78f to palette.tableCenter.copy(alpha = 0.22f),
+                                        1.0f to Color.Transparent,
+                                        center = spotlightCenter,
+                                        radius = maxOf(size.width, size.height) * 0.55f,
+                                    ),
+                                )
+                            },
                     )
 
                     // Foreground One UI Header Title + Reachable Action Buttons
@@ -455,13 +445,6 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(22.dp))
                 }
-            }
-
-            if (isGeneratingDeal) {
-                CardShuffleLoadingOverlay(
-                    previewCards = shufflingPreviewCards,
-                    shuffleTick = shuffleTick,
-                )
             }
         }
     }

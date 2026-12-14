@@ -70,8 +70,8 @@ data class MainUiState(
     val selected: SelectedCards? = null,
     val activeHint: Move? = null,
     val isGeneratingDeal: Boolean = false,
-    val shufflingPreviewCards: List<Card> = emptyList(),
-    val shuffleTick: Int = 0,
+    val shuffleGenerationId: Long = 0L,
+    val shufflingTableau: List<List<Card>>? = null,
     val isAutoCompleting: Boolean = false,
     val canAutoComplete: Boolean = false,
     val noMoreMoves: Boolean = false,
@@ -92,11 +92,13 @@ class GameViewModel(
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
+    private var dealGenerationJob: Job? = null
     private var autoMoveJob: Job? = null
     private var hintClearJob: Job? = null
     private var pendingAbandonAction: (() -> Unit)? = null
     private var isForeground: Boolean = true
     private var animationCounter: Long = 0L
+    private var dealGenerationCounter: Long = 0L
 
     init {
         observeStorage()
@@ -138,6 +140,8 @@ class GameViewModel(
                     game != null &&
                     !game.isWon &&
                     game.hasStarted &&
+                    !s.isGeneratingDeal &&
+                    s.shuffleGenerationId == 0L &&
                     !s.isAutoCompleting &&
                     s.victoryAward == null &&
                     !s.noMoreMoves &&
@@ -161,10 +165,19 @@ class GameViewModel(
     }
 
     fun navigateToHome() {
-        persistCurrentSession()
+        val wasGenerating = _uiState.value.isGeneratingDeal
+        dealGenerationJob?.cancel()
+        dealGenerationJob = null
+        if (!wasGenerating) {
+            persistCurrentSession()
+        }
         _uiState.update {
             it.copy(
                 currentScreen = AppScreen.HOME,
+                gameState = if (wasGenerating) null else it.gameState,
+                isGeneratingDeal = false,
+                shuffleGenerationId = 0L,
+                shufflingTableau = null,
                 selected = null,
                 activeHint = null,
                 showNewGameDialog = false,
@@ -176,13 +189,30 @@ class GameViewModel(
     }
 
     fun navigateToStats() {
+        val wasGenerating = _uiState.value.isGeneratingDeal
+        dealGenerationJob?.cancel()
+        dealGenerationJob = null
         _uiState.update {
             it.copy(
                 currentScreen = AppScreen.STATS,
+                gameState = if (wasGenerating) null else it.gameState,
+                isGeneratingDeal = false,
+                shuffleGenerationId = 0L,
+                shufflingTableau = null,
                 selected = null,
                 activeHint = null,
                 showNewGameDialog = false,
             )
+        }
+    }
+
+    fun onDealShuffleFinished(generationId: Long) {
+        _uiState.update { state ->
+            if (state.shuffleGenerationId == generationId && !state.isGeneratingDeal) {
+                state.copy(shuffleGenerationId = 0L)
+            } else {
+                state
+            }
         }
     }
 
@@ -195,6 +225,7 @@ class GameViewModel(
     }
 
     fun openNewGameDialog() {
+        if (_uiState.value.isGeneratingDeal) return
         _uiState.update {
             it.copy(
                 showNewGameDialog = true,
@@ -276,6 +307,8 @@ class GameViewModel(
 
     fun continueSavedGame() {
         val saved = _uiState.value.savedGamePreview ?: return
+        dealGenerationJob?.cancel()
+        dealGenerationJob = null
         autoMoveJob?.cancel()
         _uiState.update {
             it.copy(
@@ -283,6 +316,9 @@ class GameViewModel(
                 gameState = saved.state,
                 undoStack = saved.undoStack,
                 hasRecordedLossForCurrentGame = saved.hasRecordedLossOnRestart,
+                isGeneratingDeal = false,
+                shuffleGenerationId = 0L,
+                shufflingTableau = null,
                 selected = null,
                 activeHint = null,
                 isAutoCompleting = false,
@@ -296,6 +332,8 @@ class GameViewModel(
 
     fun startNewGame(difficulty: Difficulty, confirmedAbandon: Boolean = false) {
         val currentState = _uiState.value
+        if (currentState.isGeneratingDeal) return
+
         val activeGame = currentState.gameState
         val isAbandoningActiveStartedGame = activeGame != null &&
             activeGame.hasStarted &&
@@ -319,10 +357,35 @@ class GameViewModel(
             return
         }
 
+        dealGenerationJob?.cancel()
         autoMoveJob?.cancel()
         hintClearJob?.cancel()
 
-        viewModelScope.launch {
+        val generationId = ++dealGenerationCounter
+        val placeholder = DealGenerator.createUnshuffledPlaceholder(difficulty)
+
+        _uiState.update {
+            it.copy(
+                currentScreen = AppScreen.GAME,
+                gameState = placeholder,
+                undoStack = emptyList(),
+                hasRecordedLossForCurrentGame = false,
+                isGeneratingDeal = true,
+                shuffleGenerationId = generationId,
+                shufflingTableau = null,
+                isAutoCompleting = false,
+                canAutoComplete = false,
+                showNewGameDialog = false,
+                victoryAward = null,
+                noMoreMoves = false,
+                selected = null,
+                activeHint = null,
+                pendingStreakResetWarning = false,
+                lastMoveBatch = null,
+            )
+        }
+
+        dealGenerationJob = viewModelScope.launch {
             if (isAbandoningActiveStartedGame) {
                 storage.updateProfile { profile ->
                     XpCalculator.recordLossOrAbandon(
@@ -339,8 +402,7 @@ class GameViewModel(
                         elapsedSeconds = activeGame.elapsedSeconds,
                     )
                 }
-            } else if (activeGame == null && currentState.savedGamePreview != null) {
-                val preview = currentState.savedGamePreview
+            } else if (activeGame == null && preview != null) {
                 if (preview.state.hasStarted && !preview.state.isWon && !preview.hasRecordedLossOnRestart) {
                     storage.updateProfile { profile ->
                         XpCalculator.recordLossOrAbandon(
@@ -360,51 +422,27 @@ class GameViewModel(
                 }
             }
 
-            _uiState.update {
-                it.copy(
-                    isGeneratingDeal = true,
-                    shufflingPreviewCards = emptyList(),
-                    shuffleTick = 0,
-                    showNewGameDialog = false,
-                    victoryAward = null,
-                    noMoreMoves = false,
-                    selected = null,
-                    activeHint = null,
-                    pendingStreakResetWarning = false,
-                )
-            }
-
             val newDeal = withContext(Dispatchers.Default) {
                 var lastEmitMs = 0L
-                var tick = 0
                 DealGenerator.generateDeal(
                     difficulty = difficulty,
                     onCandidateEvaluated = { candidateTableau, attempt ->
                         val now = System.currentTimeMillis()
-                        if (attempt == 0 || now - lastEmitMs >= 45L) {
+                        if (attempt == 0 || now - lastEmitMs >= 160L) {
                             lastEmitMs = now
-                            tick++
-                            val sample = candidateTableau.mapIndexedNotNull { colIdx, col ->
-                                if (col.isEmpty()) {
-                                    null
-                                } else {
-                                    col[(attempt + colIdx) % col.size]
-                                }
-                            } + listOfNotNull(
-                                candidateTableau.getOrNull(attempt % 8)?.lastOrNull(),
-                                candidateTableau.getOrNull((attempt + 4) % 8)?.lastOrNull(),
-                            )
-                            val distinctSample = sample.distinctBy { it.id }.take(10)
                             _uiState.update { state ->
-                                state.copy(
-                                    shufflingPreviewCards = distinctSample,
-                                    shuffleTick = tick,
-                                )
+                                if (state.shuffleGenerationId == generationId && state.isGeneratingDeal) {
+                                    state.copy(shufflingTableau = candidateTableau)
+                                } else {
+                                    state
+                                }
                             }
                         }
                     },
                 )
             }
+
+            if (_uiState.value.shuffleGenerationId != generationId) return@launch
 
             val session = SavedGameSession(
                 state = newDeal,
@@ -413,28 +451,31 @@ class GameViewModel(
             )
             storage.saveGame(session)
 
-            _uiState.update {
-                it.copy(
-                    currentScreen = AppScreen.GAME,
-                    gameState = newDeal,
-                    undoStack = emptyList(),
-                    hasRecordedLossForCurrentGame = false,
-                    selected = null,
-                    activeHint = null,
-                    isGeneratingDeal = false,
-                    shufflingPreviewCards = emptyList(),
-                    shuffleTick = 0,
-                    isAutoCompleting = false,
-                    canAutoComplete = FreeCellRules.canAutoComplete(newDeal),
-                    noMoreMoves = false,
-                    victoryAward = null,
-                )
+            _uiState.update { state ->
+                if (state.shuffleGenerationId == generationId) {
+                    state.copy(
+                        gameState = newDeal,
+                        undoStack = emptyList(),
+                        hasRecordedLossForCurrentGame = false,
+                        selected = null,
+                        activeHint = null,
+                        isGeneratingDeal = false,
+                        shufflingTableau = null,
+                        isAutoCompleting = false,
+                        canAutoComplete = FreeCellRules.canAutoComplete(newDeal),
+                        noMoreMoves = false,
+                        victoryAward = null,
+                    )
+                } else {
+                    state
+                }
             }
         }
     }
 
     fun restartCurrentDeal(confirmedAbandon: Boolean = false) {
         val currentState = _uiState.value
+        if (currentState.isGeneratingDeal || currentState.shuffleGenerationId > 0L) return
         val activeGame = currentState.gameState ?: return
         val needsWarning = activeGame.hasStarted &&
             !activeGame.isWon &&
@@ -451,6 +492,8 @@ class GameViewModel(
             return
         }
 
+        dealGenerationJob?.cancel()
+        dealGenerationJob = null
         autoMoveJob?.cancel()
         hintClearJob?.cancel()
 
@@ -521,7 +564,7 @@ class GameViewModel(
     fun onCardTapped(location: CardLocation, cardIndex: Int? = null) {
         val current = _uiState.value
         val game = current.gameState ?: return
-        if (current.isAutoCompleting || game.isWon || current.isGeneratingDeal) return
+        if (current.isAutoCompleting || game.isWon || current.isGeneratingDeal || current.shuffleGenerationId > 0L) return
 
         clearHint()
 
@@ -571,7 +614,7 @@ class GameViewModel(
     fun onEmptySlotTapped(target: CardLocation) {
         val current = _uiState.value
         val game = current.gameState ?: return
-        if (current.isAutoCompleting || game.isWon) return
+        if (current.isAutoCompleting || game.isWon || current.isGeneratingDeal || current.shuffleGenerationId > 0L) return
 
         clearHint()
         val selected = current.selected ?: return
@@ -590,7 +633,7 @@ class GameViewModel(
     ): Boolean {
         val current = _uiState.value
         val game = current.gameState ?: return false
-        if (current.isAutoCompleting || game.isWon) return false
+        if (current.isAutoCompleting || game.isWon || current.isGeneratingDeal || current.shuffleGenerationId > 0L) return false
 
         clearHint()
         if (FreeCellRules.canMove(game, from, cardIndex, to)) {
@@ -739,7 +782,7 @@ class GameViewModel(
     fun triggerAutoComplete() {
         val current = _uiState.value
         val game = current.gameState ?: return
-        if (current.isAutoCompleting || game.isWon || !FreeCellRules.canAutoComplete(game)) return
+        if (current.isAutoCompleting || game.isWon || current.isGeneratingDeal || current.shuffleGenerationId > 0L || !FreeCellRules.canAutoComplete(game)) return
 
         autoMoveJob?.cancel()
         _uiState.update { it.copy(isAutoCompleting = true, selected = null, activeHint = null) }
@@ -865,7 +908,7 @@ class GameViewModel(
     fun undo() {
         val current = _uiState.value
         val game = current.gameState ?: return
-        if (current.undoStack.isEmpty() || current.isAutoCompleting || game.isWon) return
+        if (current.undoStack.isEmpty() || current.isAutoCompleting || game.isWon || current.isGeneratingDeal || current.shuffleGenerationId > 0L) return
 
         autoMoveJob?.cancel()
         clearHint()
@@ -900,7 +943,7 @@ class GameViewModel(
     fun requestHint() {
         val current = _uiState.value
         val game = current.gameState ?: return
-        if (current.isAutoCompleting || game.isWon || current.activeHint != null) return
+        if (current.isAutoCompleting || game.isWon || current.activeHint != null || current.isGeneratingDeal || current.shuffleGenerationId > 0L) return
 
         val hint = HintEngine.findBestHint(game)
         if (hint == null) {
@@ -974,7 +1017,7 @@ class GameViewModel(
     private fun persistCurrentSession() {
         val s = _uiState.value
         val game = s.gameState ?: return
-        if (game.isWon) return
+        if (game.isWon || s.isGeneratingDeal || s.shuffleGenerationId > 0L || game.dealNumber == 0) return
 
         viewModelScope.launch {
             storage.saveGame(
@@ -989,6 +1032,7 @@ class GameViewModel(
 
     override fun onCleared() {
         timerJob?.cancel()
+        dealGenerationJob?.cancel()
         autoMoveJob?.cancel()
         hintClearJob?.cancel()
         super.onCleared()

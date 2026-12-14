@@ -261,8 +261,6 @@ class MainActivity : ComponentActivity() {
                                     levelProgress = uiState.levelProgress,
                                     savedGame = uiState.savedGamePreview,
                                     isGeneratingDeal = uiState.isGeneratingDeal,
-                                    shufflingPreviewCards = uiState.shufflingPreviewCards,
-                                    shuffleTick = uiState.shuffleTick,
                                     onContinueGame = viewModel::continueSavedGame,
                                     onStartGame = { diff -> viewModel.startNewGame(diff) },
                                     onOpenStats = viewModel::navigateToStats,
@@ -340,8 +338,6 @@ class MainActivity : ComponentActivity() {
                                         levelProgress = uiState.levelProgress,
                                         savedGame = uiState.savedGamePreview,
                                         isGeneratingDeal = uiState.isGeneratingDeal,
-                                        shufflingPreviewCards = uiState.shufflingPreviewCards,
-                                        shuffleTick = uiState.shuffleTick,
                                         onContinueGame = viewModel::continueSavedGame,
                                         onStartGame = { diff -> viewModel.startNewGame(diff) },
                                         onOpenStats = viewModel::navigateToStats,
@@ -368,6 +364,7 @@ class MainActivity : ComponentActivity() {
                                         onHint = viewModel::requestHint,
                                         onAutoComplete = viewModel::triggerAutoComplete,
                                         onToggleZenMode = viewModel::toggleZenMode,
+                                        onDealShuffleFinished = viewModel::onDealShuffleFinished,
                                         onOpenNewGameDialog = viewModel::openNewGameDialog,
                                         onStartNextDeal = {
                                             val diff = uiState.gameState?.difficulty ?: return@GameScreen

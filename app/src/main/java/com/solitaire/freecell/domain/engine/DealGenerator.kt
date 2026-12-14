@@ -61,6 +61,24 @@ object DealGenerator {
         return createGameState(dealNumber = dealNumber, difficulty = difficulty, tableau = tableau)
     }
 
+    fun unshuffledTableau(): List<List<Card>> {
+        val deck = Card.fullDeck()
+        val columnSizes = listOf(7, 7, 7, 7, 6, 6, 6, 6)
+        val columns = ArrayList<List<Card>>(GameState.TABLEAU_COLUMN_COUNT)
+        var offset = 0
+        for (size in columnSizes) {
+            columns.add(deck.subList(offset, offset + size).toList())
+            offset += size
+        }
+        return columns
+    }
+
+    fun createUnshuffledPlaceholder(difficulty: Difficulty): GameState = createGameState(
+        dealNumber = 0,
+        difficulty = difficulty,
+        tableau = unshuffledTableau(),
+    )
+
     private fun createGameState(
         dealNumber: Int,
         difficulty: Difficulty,

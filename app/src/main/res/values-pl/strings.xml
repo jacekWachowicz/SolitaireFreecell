@@ -19,6 +19,7 @@
     <string name="deal_number_short">Rozdanie #%d</string>
     <string name="choose_difficulty">Wybierz poziom trudności</string>
     <string name="preparing_deal">Przygotowywanie rozdania…</string>
+    <string name="preparing_board">Przygotowywanie planszy…</string>
     <string name="wins_summary">%1$d wygr. (%2$d%%)</string>
 
     <!-- Difficulties -->

@@ -3,8 +3,10 @@ package com.solitaire.freecell
 import com.solitaire.freecell.domain.engine.DealGenerator
 import com.solitaire.freecell.domain.engine.FreeCellRules
 import com.solitaire.freecell.domain.engine.FreeCellSolver
+import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.Rank
+import com.solitaire.freecell.domain.model.Suit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,5 +74,26 @@ class DealGeneratorTest {
             "Expected Expert burial ($expertAvgBurial) > Easy burial ($easyAvgBurial)",
             expertAvgBurial > easyAvgBurial,
         )
+    }
+
+    @Test
+    fun unshuffledPlaceholderHasOrdered52CardTableauAndZeroDealNumber() {
+        val unshuffled = DealGenerator.unshuffledTableau()
+        assertEquals(8, unshuffled.size)
+        assertEquals(listOf(7, 7, 7, 7, 6, 6, 6, 6), unshuffled.map { it.size })
+
+        val flattened = unshuffled.flatten()
+        assertEquals(Card.fullDeck(), flattened)
+        assertEquals(52, flattened.map { it.id }.toSet().size)
+        assertEquals((Rank.ACE.value..Rank.SEVEN.value).map { Card(Suit.SPADES, Rank.fromValue(it)) }, unshuffled[0])
+        assertEquals(Card(Suit.DIAMONDS, Rank.KING), unshuffled[7].last())
+
+        val placeholder = DealGenerator.createUnshuffledPlaceholder(Difficulty.HARD)
+        assertEquals(0, placeholder.dealNumber)
+        assertEquals(Difficulty.HARD, placeholder.difficulty)
+        assertTrue(placeholder.freeCells.all { it == null })
+        assertTrue(placeholder.foundations.all { it.isEmpty() })
+        assertEquals(unshuffled, placeholder.tableau)
+        assertEquals(unshuffled, placeholder.initialTableau)
     }
 }
