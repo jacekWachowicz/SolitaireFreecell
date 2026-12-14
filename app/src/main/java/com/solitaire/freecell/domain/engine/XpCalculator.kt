@@ -92,7 +92,8 @@ object XpCalculator {
                 ?: cleanElapsed,
             fewestMoves = currentDiffStats.fewestMoves?.let { minOf(it, moves) } ?: moves,
             highestScore = maxOf(currentDiffStats.highestScore, score),
-            totalTimeSeconds = currentDiffStats.effectiveTotalTimeSeconds + cleanElapsed,
+            totalTimeSeconds = currentDiffStats.trackedTotalTimeSeconds + cleanElapsed,
+            timedGamesCount = currentDiffStats.timedGamesCount + 1,
         )
 
         val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
@@ -105,7 +106,8 @@ object XpCalculator {
             globalBestStreak = newGlobalBestStreak,
             totalGamesPlayed = profile.totalGamesPlayed + 1,
             totalGamesWon = profile.totalGamesWon + 1,
-            totalTimeSeconds = profile.overallTotalTimeSeconds + cleanElapsed,
+            totalTimeSeconds = updatedMap.values.sumOf { it.trackedTotalTimeSeconds },
+            timedGamesCount = updatedMap.values.sumOf { it.timedGamesCount },
             statsByDifficulty = updatedMap,
         )
 
@@ -135,10 +137,12 @@ object XpCalculator {
     ): PlayerProfile {
         val cleanElapsed = elapsedSeconds.coerceAtLeast(0L)
         val currentDiffStats = profile.statsFor(difficulty)
+        val timedDelta = if (cleanElapsed > 0L) 1 else 0
         val updatedDiffStats = currentDiffStats.copy(
             gamesPlayed = currentDiffStats.gamesPlayed + 1,
             currentStreak = 0,
-            totalTimeSeconds = currentDiffStats.effectiveTotalTimeSeconds + cleanElapsed,
+            totalTimeSeconds = currentDiffStats.trackedTotalTimeSeconds + cleanElapsed,
+            timedGamesCount = currentDiffStats.timedGamesCount + timedDelta,
         )
         val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
             put(difficulty, updatedDiffStats)
@@ -146,7 +150,8 @@ object XpCalculator {
         return profile.copy(
             globalCurrentStreak = 0,
             totalGamesPlayed = profile.totalGamesPlayed + 1,
-            totalTimeSeconds = profile.overallTotalTimeSeconds + cleanElapsed,
+            totalTimeSeconds = updatedMap.values.sumOf { it.trackedTotalTimeSeconds },
+            timedGamesCount = updatedMap.values.sumOf { it.timedGamesCount },
             statsByDifficulty = updatedMap,
         )
     }
@@ -160,13 +165,15 @@ object XpCalculator {
         if (cleanElapsed == 0L) return profile
         val currentDiffStats = profile.statsFor(difficulty)
         val updatedDiffStats = currentDiffStats.copy(
-            totalTimeSeconds = currentDiffStats.effectiveTotalTimeSeconds + cleanElapsed,
+            totalTimeSeconds = currentDiffStats.trackedTotalTimeSeconds + cleanElapsed,
+            timedGamesCount = currentDiffStats.timedGamesCount.coerceAtLeast(1),
         )
         val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
             put(difficulty, updatedDiffStats)
         }
         return profile.copy(
-            totalTimeSeconds = profile.overallTotalTimeSeconds + cleanElapsed,
+            totalTimeSeconds = updatedMap.values.sumOf { it.trackedTotalTimeSeconds },
+            timedGamesCount = updatedMap.values.sumOf { it.timedGamesCount },
             statsByDifficulty = updatedMap,
         )
     }

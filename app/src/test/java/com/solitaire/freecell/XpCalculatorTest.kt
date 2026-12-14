@@ -2,10 +2,12 @@ package com.solitaire.freecell
 
 import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Difficulty
+import com.solitaire.freecell.domain.model.DifficultyStats
 import com.solitaire.freecell.domain.model.PlayerProfile
 import com.solitaire.freecell.domain.model.PlayerTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -133,5 +135,64 @@ class XpCalculatorTest {
         assertEquals(0, award3.recordBonusXp)
         assertEquals(Difficulty.MEDIUM.baseXp, award3.totalXpEarned)
         assertEquals(800L, p3.overallTotalTimeSeconds)
+    }
+
+    @Test
+    fun legacyUntimedGamesAndBestTimeDoNotSkewTotalOrAverageTime() {
+        val legacyProfile = PlayerProfile(
+            totalGamesPlayed = 25,
+            totalGamesWon = 18,
+            totalTimeSeconds = 420L,
+            timedGamesCount = 0,
+            statsByDifficulty = mapOf(
+                Difficulty.MEDIUM to DifficultyStats(
+                    gamesPlayed = 20,
+                    gamesWon = 15,
+                    bestTimeSeconds = 180L,
+                    fewestMoves = 63,
+                    totalTimeSeconds = 180L,
+                    timedGamesCount = 0,
+                ),
+                Difficulty.HARD to DifficultyStats(
+                    gamesPlayed = 5,
+                    gamesWon = 3,
+                    bestTimeSeconds = 240L,
+                    timedGamesCount = 0,
+                ),
+            ),
+        )
+
+        assertEquals(0L, legacyProfile.overallTotalTimeSeconds)
+        assertNull(legacyProfile.overallAverageTimeSeconds)
+        assertNull(legacyProfile.statsFor(Difficulty.MEDIUM).averageTimeSeconds)
+        assertNull(legacyProfile.statsFor(Difficulty.HARD).averageTimeSeconds)
+
+        val (afterWin1, award1) = XpCalculator.recordWin(
+            profile = legacyProfile,
+            difficulty = Difficulty.MEDIUM,
+            elapsedSeconds = 400L,
+            moves = 80,
+            score = 1200,
+        )
+        assertEquals(1, afterWin1.statsFor(Difficulty.MEDIUM).timedGamesCount)
+        assertEquals(400L, afterWin1.statsFor(Difficulty.MEDIUM).averageTimeSeconds)
+        assertEquals(400L, afterWin1.overallTotalTimeSeconds)
+        assertEquals(400L, afterWin1.overallAverageTimeSeconds)
+        assertFalse(award1.belowAverageTime)
+        assertNull(award1.previousAverageTimeSeconds)
+
+        val (afterWin2, award2) = XpCalculator.recordWin(
+            profile = afterWin1,
+            difficulty = Difficulty.MEDIUM,
+            elapsedSeconds = 200L,
+            moves = 70,
+            score = 1300,
+        )
+        assertEquals(2, afterWin2.statsFor(Difficulty.MEDIUM).timedGamesCount)
+        assertEquals(300L, afterWin2.statsFor(Difficulty.MEDIUM).averageTimeSeconds)
+        assertEquals(600L, afterWin2.overallTotalTimeSeconds)
+        assertEquals(300L, afterWin2.overallAverageTimeSeconds)
+        assertTrue(award2.belowAverageTime)
+        assertEquals(400L, award2.previousAverageTimeSeconds)
     }
 }

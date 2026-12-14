@@ -22,16 +22,18 @@ data class DifficultyStats(
     val fewestMoves: Int? = null,
     val highestScore: Int = 0,
     val totalTimeSeconds: Long = 0L,
+    val timedGamesCount: Int = 0,
 ) {
     val winRatePercent: Int
         get() = if (gamesPlayed == 0) 0 else ((gamesWon * 100.0) / gamesPlayed).toInt()
 
-    val effectiveTotalTimeSeconds: Long
-        get() = if (totalTimeSeconds > 0L) totalTimeSeconds else (bestTimeSeconds ?: 0L)
+    /** Total duration across games tracked since timed-game counting was introduced. */
+    val trackedTotalTimeSeconds: Long
+        get() = if (timedGamesCount > 0) totalTimeSeconds else 0L
 
     val averageTimeSeconds: Long?
-        get() = if (gamesPlayed > 0 && effectiveTotalTimeSeconds > 0L) {
-            effectiveTotalTimeSeconds / gamesPlayed
+        get() = if (timedGamesCount > 0 && trackedTotalTimeSeconds > 0L) {
+            trackedTotalTimeSeconds / timedGamesCount
         } else {
             null
         }
@@ -45,20 +47,28 @@ data class PlayerProfile(
     val totalGamesPlayed: Int = 0,
     val totalGamesWon: Int = 0,
     val totalTimeSeconds: Long = 0L,
+    val timedGamesCount: Int = 0,
     val statsByDifficulty: Map<Difficulty, DifficultyStats> = emptyMap(),
 ) {
     val overallWinRatePercent: Int
         get() = if (totalGamesPlayed == 0) 0 else ((totalGamesWon * 100.0) / totalGamesPlayed).toInt()
 
+    val overallTimedGamesCount: Int
+        get() = maxOf(
+            timedGamesCount,
+            Difficulty.entries.sumOf { statsFor(it).timedGamesCount },
+        )
+
     val overallTotalTimeSeconds: Long
         get() {
-            val summed = Difficulty.entries.sumOf { statsFor(it).effectiveTotalTimeSeconds }
-            return maxOf(totalTimeSeconds, summed)
+            if (overallTimedGamesCount <= 0) return 0L
+            val summed = Difficulty.entries.sumOf { statsFor(it).trackedTotalTimeSeconds }
+            return maxOf(if (timedGamesCount > 0) totalTimeSeconds else 0L, summed)
         }
 
     val overallAverageTimeSeconds: Long?
-        get() = if (totalGamesPlayed > 0 && overallTotalTimeSeconds > 0L) {
-            overallTotalTimeSeconds / totalGamesPlayed
+        get() = if (overallTimedGamesCount > 0 && overallTotalTimeSeconds > 0L) {
+            overallTotalTimeSeconds / overallTimedGamesCount
         } else {
             null
         }
