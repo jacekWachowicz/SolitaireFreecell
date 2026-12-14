@@ -62,6 +62,7 @@ import com.solitaire.freecell.ui.game.GameViewModel
 import com.solitaire.freecell.ui.game.NewGameDialog
 import com.solitaire.freecell.ui.game.StreakResetConfirmDialog
 import com.solitaire.freecell.ui.home.HomeScreen
+import com.solitaire.freecell.ui.home.rememberHomeOrbitController
 import com.solitaire.freecell.ui.i18n.ProvideAppLocale
 import com.solitaire.freecell.ui.stats.StatsScreen
 import com.solitaire.freecell.ui.theme.FreeCellSolitaireTheme
@@ -239,6 +240,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    val isHomeVisible = uiState.currentScreen == AppScreen.HOME || showPredictiveOverlay
+                    val homeOrbitController = rememberHomeOrbitController(isHomeVisible = isHomeVisible)
+
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -260,6 +264,7 @@ class MainActivity : ComponentActivity() {
                                     profile = uiState.profile,
                                     levelProgress = uiState.levelProgress,
                                     savedGame = uiState.savedGamePreview,
+                                    orbitController = homeOrbitController,
                                     isGeneratingDeal = uiState.isGeneratingDeal,
                                     onContinueGame = viewModel::continueSavedGame,
                                     onStartGame = { diff -> viewModel.startNewGame(diff) },
@@ -337,6 +342,7 @@ class MainActivity : ComponentActivity() {
                                         profile = uiState.profile,
                                         levelProgress = uiState.levelProgress,
                                         savedGame = uiState.savedGamePreview,
+                                        orbitController = homeOrbitController,
                                         isGeneratingDeal = uiState.isGeneratingDeal,
                                         onContinueGame = viewModel::continueSavedGame,
                                         onStartGame = { diff -> viewModel.startNewGame(diff) },

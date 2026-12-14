@@ -4,7 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,7 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +72,7 @@ import com.solitaire.freecell.ui.home.accentColor
 import com.solitaire.freecell.ui.home.difficultyName
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.stats.formatElapsedTime
+import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 
 @Composable
@@ -557,6 +563,7 @@ fun NewGameDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -586,17 +593,27 @@ fun NewGameDialog(
                 Difficulty.entries.forEach { diff ->
                     val xp = XpCalculator.calculateXpEarned(diff, profile.globalCurrentStreak + 1)
                     val accent = diff.accentColor()
+                    val rowBgStart = lerp(colors.surfaceContainer, accent, if (isDark) 0.44f else 0.30f)
+                    val rowBgEnd = lerp(colors.surfaceContainer, accent, if (isDark) 0.26f else 0.16f)
+                    val rowBorder = accent.copy(alpha = if (isDark) 0.75f else 0.58f)
+                    val starTint = if (isDark) lerp(accent, Color.White, 0.25f) else accent
+                    val xpBadgeBg = accent.copy(alpha = if (isDark) 0.42f else 0.26f)
+                    val xpBadgeText = if (isDark) Color.White else lerp(accent, Color.Black, 0.46f)
+
                     Surface(
                         onClick = { onSelectDifficulty(diff) },
                         shape = RoundedCornerShape(16.dp),
-                        color = colors.surfaceContainer,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
+                        color = rowBgEnd,
+                        border = BorderStroke(1.4.dp, rowBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Brush.horizontalGradient(listOf(rowBgStart, rowBgEnd)))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -606,7 +623,7 @@ fun NewGameDialog(
                                         Icon(
                                             imageVector = Icons.Rounded.Star,
                                             contentDescription = null,
-                                            tint = accent,
+                                            tint = starTint,
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }
@@ -619,12 +636,19 @@ fun NewGameDialog(
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Text(
-                                text = appString(R.string.xp_with_streak_label, xp),
-                                color = colors.primary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(xpBadgeBg)
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = appString(R.string.xp_with_streak_label, xp),
+                                    color = xpBadgeText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
                         }
                     }
                 }

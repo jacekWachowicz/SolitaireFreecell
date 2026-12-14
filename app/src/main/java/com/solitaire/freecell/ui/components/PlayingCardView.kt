@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,7 +69,7 @@ const val CARD_ASPECT_RATIO = 5f / 7f
 val CARD_CORNER_RADIUS: Dp = 6.5.dp
 
 @DrawableRes
-private fun courtDrawableRes(rank: Rank, suit: Suit): Int? = when (rank) {
+internal fun courtDrawableRes(rank: Rank, suit: Suit): Int? = when (rank) {
     Rank.KING -> when (suit) {
         Suit.HEARTS -> R.drawable.court_king_red
         Suit.DIAMONDS -> R.drawable.court_king_diamonds
@@ -430,6 +431,124 @@ fun EmptySlotView(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+        }
+    }
+}
+
+@Composable
+fun MiniPlayingCardView(
+    card: Card,
+    cardWidth: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalSolitaireCardPalette.current
+    val suitColor = if (card.color == CardColor.RED) palette.cardRed else palette.cardBlack
+    val cardHeight = cardWidth / CARD_ASPECT_RATIO
+    val cornerRadius = (cardWidth * 0.14f).coerceIn(2.5.dp, 5.dp)
+    val shape = RoundedCornerShape(cornerRadius)
+    val courtRes = courtDrawableRes(card.rank, card.suit)
+
+    val isDarkCardFace =
+        (palette.cardFace.red * 0.299f + palette.cardFace.green * 0.587f + palette.cardFace.blue * 0.114f) < 0.35f
+    val emojiRimShadow = if (isDarkCardFace && card.color == CardColor.BLACK) {
+        Shadow(color = Color.White.copy(alpha = 0.55f), offset = Offset.Zero, blurRadius = 4f)
+    } else {
+        null
+    }
+
+    val rankSp = (cardWidth.value * 0.275f).coerceIn(5.2f, 16f).sp
+    val headerEmojiSp = (rankSp.value * 0.84f).sp
+    val centerEmojiSp = (cardWidth.value * if (card.rank == Rank.ACE) 0.62f else 0.54f).coerceIn(8.5f, 36f).sp
+
+    Box(
+        modifier = modifier
+            .size(width = cardWidth, height = cardHeight)
+            .shadow(
+                elevation = (cardWidth * 0.08f).coerceIn(1.dp, 2.5.dp),
+                shape = shape,
+                clip = false,
+            )
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(palette.cardFace, palette.cardFaceBottom),
+                ),
+            )
+            .border(width = 0.65.dp, color = palette.cardBorder, shape = shape),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = (cardWidth * 0.09f).coerceAtLeast(1.5.dp),
+                    vertical = (cardHeight * 0.045f).coerceAtLeast(1.dp),
+                )
+                .align(Alignment.TopCenter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = card.rank.label,
+                color = suitColor,
+                style = TextStyle(
+                    fontFamily = GoogleSansFontFamily,
+                    fontSize = rankSp,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = rankSp,
+                    letterSpacing = if (card.rank == Rank.TEN) (-0.6).sp else 0.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                maxLines = 1,
+            )
+            Text(
+                text = card.suit.emoji,
+                style = TextStyle(
+                    fontSize = headerEmojiSp,
+                    lineHeight = headerEmojiSp,
+                    shadow = emojiRimShadow,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                maxLines = 1,
+            )
+        }
+
+        if (courtRes != null) {
+            Image(
+                painter = painterResource(id = courtRes),
+                contentDescription = null,
+                alignment = Alignment.BottomCenter,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = cardHeight * 0.24f,
+                        bottom = 0.dp,
+                        start = 0.5.dp,
+                        end = 0.5.dp,
+                    )
+                    .align(Alignment.BottomCenter),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.73f)
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = cardHeight * 0.03f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = card.suit.emoji,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        fontSize = centerEmojiSp,
+                        lineHeight = centerEmojiSp,
+                        shadow = emojiRimShadow,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -37,17 +38,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.solitaire.freecell.R
 import com.solitaire.freecell.data.SavedGameSession
 import com.solitaire.freecell.domain.engine.XpCalculator
@@ -89,6 +99,7 @@ fun HomeScreen(
     profile: PlayerProfile,
     levelProgress: LevelProgress,
     savedGame: SavedGameSession?,
+    orbitController: HomeOrbitController,
     isGeneratingDeal: Boolean = false,
     onContinueGame: () -> Unit,
     onStartGame: (Difficulty) -> Unit,
@@ -96,20 +107,26 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
     val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
     val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
+    var homeRootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
 
     TablePatternBackground(
         modifier = Modifier.fillMaxSize(),
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    homeRootOriginInRoot = coords.boundsInRoot().topLeft
+                },
         ) {
             val isLandscape = maxWidth > maxHeight
             val heroHeight = if (isLandscape) {
-                144.dp
+                148.dp
             } else {
-                (maxHeight * 0.37f).coerceIn(255.dp, 340.dp)
+                (maxHeight * 0.38f).coerceIn(220.dp, 360.dp)
             }
 
             Column(
@@ -126,7 +143,6 @@ fun HomeScreen(
                         .height(heroHeight),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Foreground One UI Header Title + Reachable Action Buttons
                     Box(
                         modifier = Modifier
                             .widthIn(max = 920.dp)
@@ -136,71 +152,32 @@ fun HomeScreen(
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                     ) {
                         HeroCardOrbitPill(
+                            controller = orbitController,
                             isLandscape = isLandscape,
-                            modifier = Modifier
-                                .align(if (isLandscape) Alignment.CenterStart else Alignment.Center)
-                                .padding(bottom = if (isLandscape) 0.dp else 28.dp),
+                            homeRootOriginProvider = { homeRootOriginInRoot },
+                            modifier = Modifier.align(
+                                if (isLandscape) Alignment.CenterStart else Alignment.Center,
+                            ),
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = appString(R.string.app_name),
-                                    color = colors.onBackground,
-                                    fontSize = if (isLandscape) 21.sp else 28.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-0.5).sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Surface(
-                                    shape = CircleShape,
-                                    color = colors.surfaceContainerLow.copy(alpha = 0.88f),
-                                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
-                                ) {
-                                    Text(
-                                        text = appString(R.string.app_subtitle),
-                                        color = colors.primary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
+                            Text(
+                                text = appString(R.string.app_name),
+                                color = colors.onBackground,
+                                fontSize = if (isLandscape) 24.sp else 33.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-0.5).sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.headlineMedium,
+                            )
                         }
 
-                        // Reachable utility actions tucked at the end of the hero header
-                        Row(
-                            modifier = Modifier.align(if (isLandscape) Alignment.CenterEnd else Alignment.BottomEnd),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilledTonalIconButton(
-                                onClick = onOpenStats,
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = colors.surfaceContainerHigh.copy(alpha = 0.90f),
-                                    contentColor = colors.onSurface,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BarChart,
-                                    contentDescription = appString(R.string.stats),
-                                )
-                            }
-                            FilledTonalIconButton(
-                                onClick = onOpenSettings,
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = colors.surfaceContainerHigh.copy(alpha = 0.90f),
-                                    contentColor = colors.onSurface,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = appString(R.string.settings),
-                                )
-                            }
+                        if (isLandscape) {
+                            HomeUtilityButtons(
+                                onOpenStats = onOpenStats,
+                                onOpenSettings = onOpenSettings,
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
                         }
                     }
                 }
@@ -213,7 +190,16 @@ fun HomeScreen(
                         .displayCutoutPadding()
                         .padding(horizontal = 18.dp),
                 ) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (!isLandscape) {
+                        HomeUtilityButtons(
+                            onOpenStats = onOpenStats,
+                            onOpenSettings = onOpenSettings,
+                            modifier = Modifier.align(Alignment.End),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                    } else {
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
 
                     // Player Progression Card
                     Surface(
@@ -254,7 +240,7 @@ fun HomeScreen(
                         }
                     }
 
-                    // Continue Game Banner
+                    // Continue Game Banner with miniature live game-state background behind Continue button
                     if (savedGame != null) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Surface(
@@ -262,45 +248,56 @@ fun HomeScreen(
                             color = colors.primaryContainer,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .clip(RoundedCornerShape(22.dp)),
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = appString(R.string.continue_game),
-                                        color = colors.onPrimaryContainer,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "${difficultyName(savedGame.state.difficulty)} · " +
-                                            "${appString(R.string.deal_number_short, savedGame.state.dealNumber)} · " +
-                                            "${appString(R.string.moves_label)}: ${savedGame.state.moveCount}",
-                                        color = colors.onPrimaryContainer.copy(alpha = 0.8f),
-                                        fontSize = 12.sp,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Button(
-                                    onClick = onContinueGame,
-                                    enabled = !isGeneratingDeal,
-                                    shape = CircleShape,
+                                MiniSavedBoardPreview(
+                                    gameState = savedGame.state,
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = appString(R.string.continue_action),
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = appString(R.string.continue_game),
+                                            color = colors.onPrimaryContainer,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "${difficultyName(savedGame.state.difficulty)} · " +
+                                                "${appString(R.string.deal_number_short, savedGame.state.dealNumber)} · " +
+                                                "${appString(R.string.moves_label)}: ${savedGame.state.moveCount}",
+                                            color = colors.onPrimaryContainer.copy(alpha = 0.84f),
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Button(
+                                        onClick = onContinueGame,
+                                        enabled = !isGeneratingDeal,
+                                        shape = CircleShape,
+                                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = appString(R.string.continue_action),
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -400,6 +397,52 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(22.dp))
                 }
             }
+
+            FallingOrbitCardsOverlay(
+                controller = orbitController,
+                screenHeightPx = with(density) { maxHeight.toPx() },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(50f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeUtilityButtons(
+    onOpenStats: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilledTonalIconButton(
+            onClick = onOpenStats,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colors.surfaceContainerHigh.copy(alpha = 0.90f),
+                contentColor = colors.onSurface,
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.BarChart,
+                contentDescription = appString(R.string.stats),
+            )
+        }
+        FilledTonalIconButton(
+            onClick = onOpenSettings,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colors.surfaceContainerHigh.copy(alpha = 0.90f),
+                contentColor = colors.onSurface,
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Settings,
+                contentDescription = appString(R.string.settings),
+            )
         }
     }
 }
@@ -419,14 +462,20 @@ private fun DifficultyCard(
     val stats = profile.statsFor(difficulty)
     val potentialXp = XpCalculator.calculateXpEarned(difficulty, profile.globalCurrentStreak + 1)
 
-    val cardBgTop = lerp(colors.surfaceContainerLow, accent, if (isDark) 0.28f else 0.17f)
-    val cardBgBottom = lerp(colors.surfaceContainerLow, accent, if (isDark) 0.15f else 0.08f)
-    val borderColor = accent.copy(alpha = if (isDark) 0.52f else 0.36f)
-    val xpChipBg = accent.copy(alpha = if (isDark) 0.30f else 0.18f)
+    val cardBgTop = lerp(colors.surfaceContainerLow, accent, if (isDark) 0.46f else 0.34f)
+    val cardBgBottom = lerp(colors.surfaceContainerLow, accent, if (isDark) 0.28f else 0.20f)
+    val borderColor = accent.copy(alpha = if (isDark) 0.78f else 0.62f)
+    val xpChipBg = accent.copy(alpha = if (isDark) 0.44f else 0.28f)
     val xpChipText = if (isDark) {
-        lerp(accent, Color.White, 0.58f)
+        Color.White
     } else {
-        lerp(accent, Color.Black, 0.38f)
+        lerp(accent, Color.Black, 0.46f)
+    }
+    val starTint = if (isDark) lerp(accent, Color.White, 0.25f) else accent
+    val secondaryTextTint = if (isDark) {
+        Color.White.copy(alpha = 0.82f)
+    } else {
+        colors.onSurface.copy(alpha = 0.78f)
     }
 
     Surface(
@@ -435,7 +484,7 @@ private fun DifficultyCard(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         color = cardBgBottom,
-        border = BorderStroke(1.2.dp, borderColor),
+        border = BorderStroke(1.5.dp, borderColor),
     ) {
         Column(
             modifier = Modifier
@@ -456,7 +505,7 @@ private fun DifficultyCard(
                                 imageVector = Icons.Rounded.Star,
                                 contentDescription = null,
                                 tint = if (idx < difficulty.stars) {
-                                    accent
+                                    starTint
                                 } else {
                                     colors.onSurface.copy(alpha = 0.22f)
                                 },
@@ -494,7 +543,7 @@ private fun DifficultyCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = difficultyDescription(difficulty),
-                    color = colors.onSurfaceVariant,
+                    color = secondaryTextTint,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                     minLines = 2,
@@ -509,7 +558,7 @@ private fun DifficultyCard(
             ) {
                 Text(
                     text = appString(R.string.wins_summary, stats.gamesWon, stats.winRatePercent),
-                    color = colors.onSurfaceVariant,
+                    color = secondaryTextTint,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -519,7 +568,7 @@ private fun DifficultyCard(
                 if (nextMultiplier > 1.0) {
                     Text(
                         text = appString(R.string.base_xp_label, difficulty.baseXp),
-                        color = colors.onSurfaceVariant.copy(alpha = 0.80f),
+                        color = secondaryTextTint.copy(alpha = 0.85f),
                         fontSize = 10.5.sp,
                         maxLines = 1,
                         softWrap = false,
