@@ -128,10 +128,16 @@ fun HomeScreen(
                 },
         ) {
             val isLandscape = maxWidth > maxHeight
+            val baseHeroHeight = (maxHeight * 0.34f).coerceIn(245.dp, 315.dp)
             val heroHeight = if (isLandscape) {
                 144.dp
             } else {
-                (maxHeight * 0.34f).coerceIn(245.dp, 315.dp)
+                (baseHeroHeight - 34.dp).coerceAtLeast(210.dp)
+            }
+            val heroShiftCompensation = if (isLandscape) {
+                0.dp
+            } else {
+                (baseHeroHeight - heroHeight).coerceAtLeast(0.dp)
             }
 
             Column(
@@ -157,7 +163,7 @@ fun HomeScreen(
                             .padding(
                                 start = 20.dp,
                                 end = 20.dp,
-                                top = if (isLandscape) 4.dp else 10.dp,
+                                top = if (isLandscape) 4.dp else 10.dp + heroShiftCompensation,
                                 bottom = 4.dp,
                             ),
                     ) {
