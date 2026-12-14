@@ -195,4 +195,18 @@ class XpCalculatorTest {
         assertTrue(award2.belowAverageTime)
         assertEquals(400L, award2.previousAverageTimeSeconds)
     }
+
+    @Test
+    fun totalXpForLevelMatchesCalculateLevelProgressBoundaries() {
+        for (lvl in listOf(1, 2, 5, 10, 20, 35, 50)) {
+            val thresholdXp = XpCalculator.totalXpForLevel(lvl)
+            val atThreshold = XpCalculator.calculateLevelProgress(thresholdXp)
+            assertEquals("Level at $thresholdXp XP", lvl, atThreshold.level)
+            assertEquals("Current level XP at $thresholdXp", 0L, atThreshold.currentLevelXp)
+            if (lvl > 1) {
+                val belowThreshold = XpCalculator.calculateLevelProgress(thresholdXp - 1)
+                assertEquals("Level just below level $lvl", lvl - 1, belowThreshold.level)
+            }
+        }
+    }
 }

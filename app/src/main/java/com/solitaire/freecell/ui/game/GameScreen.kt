@@ -857,7 +857,6 @@ fun GameScreen(
                                     BoardShuffleLayer(
                                         shuffleGenerationId = uiState.shuffleGenerationId,
                                         isGeneratingDeal = uiState.isGeneratingDeal,
-                                        candidateTableau = uiState.shufflingTableau,
                                         finalTableau = game.tableau,
                                         boardWidthPx = with(density) { boardWidth.toPx() },
                                         cardWidth = cardWidth,

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
@@ -67,6 +68,7 @@ import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
 import com.solitaire.freecell.ui.components.LevelBadge
+import com.solitaire.freecell.ui.components.LevelsRoadmapDialog
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.i18n.appString
@@ -113,6 +115,7 @@ fun HomeScreen(
     val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
     val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
     var homeRootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    var showLevelsDialog by remember { mutableStateOf(false) }
 
     TablePatternBackground(
         modifier = Modifier.fillMaxSize(),
@@ -128,7 +131,7 @@ fun HomeScreen(
             val heroHeight = if (isLandscape) {
                 144.dp
             } else {
-                (maxHeight * 0.27f).coerceIn(205.dp, 260.dp)
+                (maxHeight * 0.34f).coerceIn(245.dp, 315.dp)
             }
 
             Column(
@@ -138,7 +141,7 @@ fun HomeScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Samsung One UI Reachability Top Hero Header centered between top safe area and panel
+                // Samsung One UI Reachability Top Hero Header centered cleanly below status bar
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -151,7 +154,12 @@ fun HomeScreen(
                             .fillMaxSize()
                             .statusBarsPadding()
                             .displayCutoutPadding()
-                            .padding(horizontal = 20.dp, vertical = 4.dp),
+                            .padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = if (isLandscape) 4.dp else 10.dp,
+                                bottom = 4.dp,
+                            ),
                     ) {
                         HeroCardOrbitPill(
                             controller = orbitController,
@@ -203,15 +211,16 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                     }
 
-                    // Player Progression Card
+                    // Player Progression Card (tap to view all Levels & Ranks)
                     Surface(
+                        onClick = { showLevelsDialog = true },
                         shape = RoundedCornerShape(24.dp),
                         color = colors.surfaceContainerLow,
                         tonalElevation = 1.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             LevelBadge(
@@ -239,6 +248,13 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
 
@@ -408,6 +424,13 @@ fun HomeScreen(
                     .zIndex(50f),
             )
         }
+    }
+
+    if (showLevelsDialog) {
+        LevelsRoadmapDialog(
+            levelProgress = levelProgress,
+            onDismiss = { showLevelsDialog = false },
+        )
     }
 }
 

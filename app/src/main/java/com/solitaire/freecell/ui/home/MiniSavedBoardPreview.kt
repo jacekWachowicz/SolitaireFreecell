@@ -56,7 +56,7 @@ fun MiniSavedBoardPreview(
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = 24.dp)
+                .offset(x = 24.dp, y = 14.dp)
                 .height(boardHeight)
                 .graphicsLayer {
                     transformOrigin = TransformOrigin(1f, 0.5f)

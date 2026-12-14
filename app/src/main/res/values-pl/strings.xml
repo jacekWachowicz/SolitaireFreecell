@@ -47,6 +47,17 @@
     <string name="tier_platinum">Mistrz</string>
     <string name="tier_diamond">Arcymistrz</string>
     <string name="tier_legend">Legenda</string>
+    <string name="levels_and_ranks_title">Poziomy i rangi</string>
+    <string name="tab_ranks">Rangi</string>
+    <string name="tab_levels">Poziomy</string>
+    <string name="current_rank_badge">Obecna</string>
+    <string name="unlocked_badge">Odblokowano</string>
+    <string name="xp_remaining_label">Jeszcze %d XP</string>
+    <string name="level_range_label">Poziomy %1$d–%2$d</string>
+    <string name="level_min_label">Poziom %d+</string>
+    <string name="xp_for_level_step">+%d XP do nast.</string>
+    <string name="xp_total_threshold">od %d XP</string>
+    <string name="level_xp_formula_hint">Każdy kolejny poziom wymaga o 50 XP więcej niż poprzedni.</string>
 
     <!-- Game HUD & Actions -->
     <string name="score_label">Wynik</string>

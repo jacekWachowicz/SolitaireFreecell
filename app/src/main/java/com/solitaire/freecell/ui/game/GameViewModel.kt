@@ -71,7 +71,6 @@ data class MainUiState(
     val activeHint: Move? = null,
     val isGeneratingDeal: Boolean = false,
     val shuffleGenerationId: Long = 0L,
-    val shufflingTableau: List<List<Card>>? = null,
     val isAutoCompleting: Boolean = false,
     val canAutoComplete: Boolean = false,
     val noMoreMoves: Boolean = false,
@@ -177,7 +176,6 @@ class GameViewModel(
                 gameState = if (wasGenerating) null else it.gameState,
                 isGeneratingDeal = false,
                 shuffleGenerationId = 0L,
-                shufflingTableau = null,
                 selected = null,
                 activeHint = null,
                 showNewGameDialog = false,
@@ -198,7 +196,6 @@ class GameViewModel(
                 gameState = if (wasGenerating) null else it.gameState,
                 isGeneratingDeal = false,
                 shuffleGenerationId = 0L,
-                shufflingTableau = null,
                 selected = null,
                 activeHint = null,
                 showNewGameDialog = false,
@@ -318,7 +315,6 @@ class GameViewModel(
                 hasRecordedLossForCurrentGame = saved.hasRecordedLossOnRestart,
                 isGeneratingDeal = false,
                 shuffleGenerationId = 0L,
-                shufflingTableau = null,
                 selected = null,
                 activeHint = null,
                 isAutoCompleting = false,
@@ -372,7 +368,6 @@ class GameViewModel(
                 hasRecordedLossForCurrentGame = false,
                 isGeneratingDeal = true,
                 shuffleGenerationId = generationId,
-                shufflingTableau = null,
                 isAutoCompleting = false,
                 canAutoComplete = false,
                 showNewGameDialog = false,
@@ -423,23 +418,7 @@ class GameViewModel(
             }
 
             val newDeal = withContext(Dispatchers.Default) {
-                var lastEmitMs = 0L
-                DealGenerator.generateDeal(
-                    difficulty = difficulty,
-                    onCandidateEvaluated = { candidateTableau, attempt ->
-                        val now = System.currentTimeMillis()
-                        if (attempt == 0 || now - lastEmitMs >= 160L) {
-                            lastEmitMs = now
-                            _uiState.update { state ->
-                                if (state.shuffleGenerationId == generationId && state.isGeneratingDeal) {
-                                    state.copy(shufflingTableau = candidateTableau)
-                                } else {
-                                    state
-                                }
-                            }
-                        }
-                    },
-                )
+                DealGenerator.generateDeal(difficulty = difficulty)
             }
 
             if (_uiState.value.shuffleGenerationId != generationId) return@launch
@@ -460,7 +439,6 @@ class GameViewModel(
                         selected = null,
                         activeHint = null,
                         isGeneratingDeal = false,
-                        shufflingTableau = null,
                         isAutoCompleting = false,
                         canAutoComplete = FreeCellRules.canAutoComplete(newDeal),
                         noMoreMoves = false,

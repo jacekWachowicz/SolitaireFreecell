@@ -47,6 +47,17 @@
     <string name="tier_platinum">Master</string>
     <string name="tier_diamond">Grandmaster</string>
     <string name="tier_legend">Legend</string>
+    <string name="levels_and_ranks_title">Levels &amp; Ranks</string>
+    <string name="tab_ranks">Ranks</string>
+    <string name="tab_levels">Levels</string>
+    <string name="current_rank_badge">Current</string>
+    <string name="unlocked_badge">Unlocked</string>
+    <string name="xp_remaining_label">%d XP to go</string>
+    <string name="level_range_label">Levels %1$d–%2$d</string>
+    <string name="level_min_label">Level %d+</string>
+    <string name="xp_for_level_step">+%d XP to next</string>
+    <string name="xp_total_threshold">%d XP total</string>
+    <string name="level_xp_formula_hint">Each level requires 50 more XP than the previous one.</string>
 
     <!-- Game HUD & Actions -->
     <string name="score_label">Score</string>

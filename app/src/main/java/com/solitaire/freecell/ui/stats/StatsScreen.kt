@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +53,7 @@ import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
 import com.solitaire.freecell.ui.components.LevelBadge
+import com.solitaire.freecell.ui.components.LevelsRoadmapDialog
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.formatMultiplier
 import com.solitaire.freecell.ui.home.difficultyName
@@ -90,6 +93,7 @@ fun StatsScreen(
     val colors = MaterialTheme.colorScheme
     var selectedDifficulty by remember { mutableStateOf<Difficulty?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showLevelsDialog by remember { mutableStateOf(false) }
 
     TablePatternBackground(
         modifier = Modifier.fillMaxSize(),
@@ -129,25 +133,34 @@ fun StatsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Surface(
+                onClick = { showLevelsDialog = true },
                 shape = RoundedCornerShape(24.dp),
                 color = colors.surfaceContainerLow,
                 tonalElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            XpProgressBar(progress = levelProgress)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = appString(R.string.total_xp_label, profile.totalXp),
-                                color = colors.onSurfaceVariant,
-                                fontSize = 12.sp,
-                            )
-                        }
+                Row(
+                    modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        XpProgressBar(progress = levelProgress)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = appString(R.string.total_xp_label, profile.totalXp),
+                            color = colors.onSurfaceVariant,
+                            fontSize = 12.sp,
+                        )
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
 
@@ -271,6 +284,13 @@ fun StatsScreen(
                     Text(text = appString(R.string.cancel))
                 }
             },
+        )
+    }
+
+    if (showLevelsDialog) {
+        LevelsRoadmapDialog(
+            levelProgress = levelProgress,
+            onDismiss = { showLevelsDialog = false },
         )
     }
 }

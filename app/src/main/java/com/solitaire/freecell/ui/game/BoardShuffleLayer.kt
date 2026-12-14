@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -27,10 +29,9 @@ import com.solitaire.freecell.domain.engine.DealGenerator
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.ui.components.PlayingCardView
 import com.solitaire.freecell.ui.components.rememberIsPowerSaveMode
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
-import kotlin.math.hypot
+import kotlin.math.cos
 import kotlin.math.sin
 
 internal fun computeTableauStepDp(
@@ -80,35 +81,61 @@ internal fun computeCardSlotsPx(
     return result
 }
 
-private fun cardLocalProgress(cardId: Int, progress: Float): Float {
-    val stagger = ((cardId * 7) % 13) / 13f * 0.24f
-    return ((progress.coerceIn(0f, 1f) - stagger) / (1f - stagger)).coerceIn(0f, 1f)
+private fun computeCardGridCoords(tableau: List<List<Card>>): Map<Int, Pair<Int, Int>> {
+    val result = HashMap<Int, Pair<Int, Int>>(52)
+    tableau.forEachIndexed { colIdx, colCards ->
+        colCards.forEachIndexed { rowIdx, card ->
+            result[card.id] = colIdx to rowIdx
+        }
+    }
+    return result
 }
 
-private fun interpolatedCardOffset(
+private data class CardPose(
+    val x: Float,
+    val y: Float,
+    val rotationDeg: Float,
+)
+
+private fun computeGatherRifflePose(
     cardId: Int,
-    progress: Float,
-    start: Offset,
-    end: Offset,
+    animTimeSec: Float,
+    startPos: Offset,
+    centerX: Float,
+    centerY: Float,
     cardWidthPx: Float,
-): Offset {
-    val localT = cardLocalProgress(cardId, progress)
-    val dx = end.x - start.x
-    val dy = end.y - start.y
-    val dist = hypot(dx, dy)
-    val arcLift = if (dist > 1f) {
-        sin(localT * PI.toFloat()) * (dist * 0.08f).coerceAtMost(cardWidthPx * 0.45f)
-    } else {
-        0f
-    }
-    return Offset(start.x + dx * localT, start.y + dy * localT - arcLift)
+    rippleAmpPx: Float,
+    stackStepPx: Float,
+): CardPose {
+    val gatherT = FastOutSlowInEasing.transform((animTimeSec / 0.24f).coerceIn(0f, 1f))
+    val waveTime = (animTimeSec - 0.24f).coerceAtLeast(0f)
+    val theta = waveTime * (2.0 * PI / 0.78).toFloat()
+    val waveRamp = FastOutSlowInEasing.transform((waveTime / 0.14f).coerceIn(0f, 1f))
+
+    val isLeftHalf = cardId < 26
+    val packetIdx = if (isLeftHalf) cardId else cardId - 26
+    val halfSign = if (isLeftHalf) -1f else 1f
+
+    val breathe = (cos(theta) + 1f) * 0.5f // 1 at waveTime=0 -> smoothly oscillates down to 0 and back
+    val spreadX = cardWidthPx * (0.62f - (1f - breathe) * 0.40f * waveRamp)
+    val rippleY = sin(theta - packetIdx * 0.16f) * rippleAmpPx * waveRamp
+    val deckStackY = (packetIdx - 12.5f) * stackStepPx
+
+    val riffleX = centerX + halfSign * spreadX
+    val riffleY = centerY + deckStackY + rippleY
+    val riffleRot = halfSign * (5f + sin(theta - packetIdx * 0.12f) * 1.5f * waveRamp)
+
+    return CardPose(
+        x = startPos.x + (riffleX - startPos.x) * gatherT,
+        y = startPos.y + (riffleY - startPos.y) * gatherT,
+        rotationDeg = riffleRot * gatherT,
+    )
 }
 
 @Composable
 fun BoardShuffleLayer(
     shuffleGenerationId: Long,
     isGeneratingDeal: Boolean,
-    candidateTableau: List<List<Card>>?,
     finalTableau: List<List<Card>>,
     boardWidthPx: Float,
     cardWidth: Dp,
@@ -123,7 +150,6 @@ fun BoardShuffleLayer(
     val deck = remember { Card.fullDeck() }
     val unshuffledTableau = remember { DealGenerator.unshuffledTableau() }
 
-    val latestCandidate by rememberUpdatedState(candidateTableau)
     val latestFinalTableau by rememberUpdatedState(finalTableau)
     val latestBoardWidthPx by rememberUpdatedState(boardWidthPx)
     val latestCardHeight by rememberUpdatedState(cardHeight)
@@ -131,16 +157,6 @@ fun BoardShuffleLayer(
     val latestAvailHeight by rememberUpdatedState(availableTableauHeight)
     val latestIsLandscape by rememberUpdatedState(isLandscape)
     val latestOnSettleFinished by rememberUpdatedState(onSettleFinished)
-
-    fun computeCurrentSlots(tableau: List<List<Card>>): Map<Int, Pair<Offset, Float>> = computeCardSlotsPx(
-        tableau = tableau,
-        boardWidthPx = latestBoardWidthPx,
-        cardWidthPx = latestCardWidthPx,
-        cardHeight = latestCardHeight,
-        availableTableauHeight = latestAvailHeight,
-        isLandscape = latestIsLandscape,
-        density = density,
-    )
 
     val unshuffledSlots = remember(
         shuffleGenerationId,
@@ -241,62 +257,75 @@ fun BoardShuffleLayer(
         return
     }
 
-    var fromSlots by remember(shuffleGenerationId) { mutableStateOf(unshuffledSlots) }
-    var toSlots by remember(shuffleGenerationId) { mutableStateOf(unshuffledSlots) }
-    val beatProgress = remember(shuffleGenerationId) { Animatable(0f) }
+    val cardHeightPx = with(density) { cardHeight.toPx() }
+    val availHeightPx = with(density) { availableTableauHeight.toPx() }
+    val rippleAmpPx = with(density) { 6.dp.toPx() }
+    val stackStepPx = with(density) { 0.45.dp.toPx() }
+    val centerX = (boardWidthPx - cardWidthPx) * 0.5f
+    val centerY = (availHeightPx * 0.34f - cardHeightPx * 0.5f).coerceAtLeast(cardHeightPx * 0.12f)
 
-    fun snapshotLiveSlots(): Map<Int, Pair<Offset, Float>> {
-        val p = beatProgress.value
-        val widthPx = latestCardWidthPx
-        val snapshot = HashMap<Int, Pair<Offset, Float>>(52)
-        for (card in deck) {
-            val fromEntry = fromSlots[card.id] ?: unshuffledSlots[card.id]
-            val toEntry = toSlots[card.id] ?: fromEntry
-            val start = fromEntry?.first ?: Offset.Zero
-            val end = toEntry?.first ?: start
-            val pos = interpolatedCardOffset(
-                cardId = card.id,
-                progress = p,
-                start = start,
-                end = end,
-                cardWidthPx = widthPx,
-            )
-            snapshot[card.id] = pos to (toEntry?.second ?: 0f)
-        }
-        return snapshot
-    }
+    var animTimeSec by remember(shuffleGenerationId) { mutableFloatStateOf(0f) }
+    var isDealingOut by remember(shuffleGenerationId) { mutableStateOf(false) }
+    var dealStartPoses by remember(shuffleGenerationId) { mutableStateOf<Map<Int, CardPose>>(emptyMap()) }
+    var finalSlots by remember(shuffleGenerationId) { mutableStateOf<Map<Int, Pair<Offset, Float>>>(emptyMap()) }
+    var finalGridCoords by remember(shuffleGenerationId) { mutableStateOf<Map<Int, Pair<Int, Int>>>(emptyMap()) }
+    val dealProgress = remember(shuffleGenerationId) { Animatable(0f) }
 
     LaunchedEffect(shuffleGenerationId, isGeneratingDeal) {
         if (shuffleGenerationId <= 0L) return@LaunchedEffect
 
         if (isGeneratingDeal) {
-            var lastUsedCandidate: List<List<Card>>? = null
-            // Brief glimpse of the ordered unshuffled deck; cancelled immediately if deal finishes sooner
-            delay(55L)
+            isDealingOut = false
+            var lastNanos = 0L
             while (isActive) {
-                val cand = latestCandidate
-                val nextTableau = if (cand != null && cand !== lastUsedCandidate) {
-                    lastUsedCandidate = cand
-                    cand
-                } else {
-                    DealGenerator.dealDeckIntoTableau(deck.shuffled())
+                withFrameNanos { frameNanos ->
+                    if (lastNanos != 0L) {
+                        val dtSec = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                        animTimeSec += dtSec
+                    }
+                    lastNanos = frameNanos
                 }
-
-                fromSlots = snapshotLiveSlots()
-                toSlots = computeCurrentSlots(nextTableau)
-                beatProgress.snapTo(0f)
-                beatProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                )
             }
         } else {
-            fromSlots = snapshotLiveSlots()
-            toSlots = computeCurrentSlots(latestFinalTableau)
-            beatProgress.snapTo(0f)
-            beatProgress.animateTo(
+            val curTime = animTimeSec
+            val curWidthPx = latestCardWidthPx
+            val curCenterX = (latestBoardWidthPx - curWidthPx) * 0.5f
+            val curCardHeightPx = with(density) { latestCardHeight.toPx() }
+            val curAvailHeightPx = with(density) { latestAvailHeight.toPx() }
+            val curCenterY = (curAvailHeightPx * 0.34f - curCardHeightPx * 0.5f).coerceAtLeast(curCardHeightPx * 0.12f)
+
+            val snapshots = HashMap<Int, CardPose>(52)
+            for (card in deck) {
+                val startPos = unshuffledSlots[card.id]?.first ?: Offset.Zero
+                snapshots[card.id] = computeGatherRifflePose(
+                    cardId = card.id,
+                    animTimeSec = curTime,
+                    startPos = startPos,
+                    centerX = curCenterX,
+                    centerY = curCenterY,
+                    cardWidthPx = curWidthPx,
+                    rippleAmpPx = rippleAmpPx,
+                    stackStepPx = stackStepPx,
+                )
+            }
+            dealStartPoses = snapshots
+            val resolvedFinal = latestFinalTableau
+            finalSlots = computeCardSlotsPx(
+                tableau = resolvedFinal,
+                boardWidthPx = latestBoardWidthPx,
+                cardWidthPx = curWidthPx,
+                cardHeight = latestCardHeight,
+                availableTableauHeight = latestAvailHeight,
+                isLandscape = latestIsLandscape,
+                density = density,
+            )
+            finalGridCoords = computeCardGridCoords(resolvedFinal)
+            isDealingOut = true
+
+            dealProgress.snapTo(0f)
+            dealProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
             )
             latestOnSettleFinished(shuffleGenerationId)
         }
@@ -304,35 +333,49 @@ fun BoardShuffleLayer(
 
     Box(modifier = modifier.fillMaxSize()) {
         for (card in deck) {
-            val toEntry = toSlots[card.id]
-            val cardZ = toEntry?.second ?: 0f
+            val fixedZ = if (isDealingOut) {
+                finalSlots[card.id]?.second ?: 0f
+            } else {
+                unshuffledSlots[card.id]?.second ?: 0f
+            }
 
             PlayingCardView(
                 card = card,
                 modifier = Modifier
                     .width(cardWidth)
                     .height(cardHeight)
-                    .zIndex(cardZ)
+                    .zIndex(fixedZ)
                     .graphicsLayer {
-                        val p = beatProgress.value
-                        val start = fromSlots[card.id]?.first ?: Offset.Zero
-                        val end = toSlots[card.id]?.first ?: start
-                        val live = interpolatedCardOffset(
-                            cardId = card.id,
-                            progress = p,
-                            start = start,
-                            end = end,
-                            cardWidthPx = cardWidthPx,
-                        )
-                        val dx = end.x - start.x
-                        val dy = end.y - start.y
-                        val dist = hypot(dx, dy)
-                        val localT = cardLocalProgress(card.id, p)
-                        val tiltDir = if (card.id % 2 == 0) 1f else -1f
+                        if (!isDealingOut) {
+                            val startPos = unshuffledSlots[card.id]?.first ?: Offset.Zero
+                            val pose = computeGatherRifflePose(
+                                cardId = card.id,
+                                animTimeSec = animTimeSec,
+                                startPos = startPos,
+                                centerX = centerX,
+                                centerY = centerY,
+                                cardWidthPx = cardWidthPx,
+                                rippleAmpPx = rippleAmpPx,
+                                stackStepPx = stackStepPx,
+                            )
+                            translationX = pose.x
+                            translationY = pose.y
+                            rotationZ = pose.rotationDeg
+                        } else {
+                            val p = dealProgress.value.coerceIn(0f, 1f)
+                            val (colIdx, rowIdx) = finalGridCoords[card.id] ?: (0 to 0)
+                            val stagger = (rowIdx * 0.055f + colIdx * 0.012f).coerceAtMost(0.42f)
+                            val localT = ((p - stagger) / (1f - stagger)).coerceIn(0f, 1f)
+                            val startPose = dealStartPoses[card.id]
+                            val endPos = finalSlots[card.id]?.first ?: Offset.Zero
+                            val sx = startPose?.x ?: endPos.x
+                            val sy = startPose?.y ?: endPos.y
+                            val sRot = startPose?.rotationDeg ?: 0f
 
-                        translationX = live.x
-                        translationY = live.y
-                        rotationZ = if (dist > 1f) sin(localT * PI.toFloat()) * 7.5f * tiltDir else 0f
+                            translationX = sx + (endPos.x - sx) * localT
+                            translationY = sy + (endPos.y - sy) * localT
+                            rotationZ = sRot * (1f - localT)
+                        }
                     },
             )
         }

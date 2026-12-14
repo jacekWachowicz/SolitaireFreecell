@@ -23,6 +23,15 @@ object XpCalculator {
         return 100L + (clamped - 1) * 50L
     }
 
+    fun totalXpForLevel(level: Int): Long {
+        if (level <= 1) return 0L
+        var total = 0L
+        for (lvl in 1 until level) {
+            total += xpRequiredForNextLevel(lvl)
+        }
+        return total
+    }
+
     fun tierForLevel(level: Int): PlayerTier =
         PlayerTier.entries.lastOrNull { level >= it.minLevel } ?: PlayerTier.BRONZE
 
