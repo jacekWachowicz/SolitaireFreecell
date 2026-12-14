@@ -63,7 +63,8 @@ class XpCalculatorTest {
         assertEquals(300, award1.totalXpEarned)
         assertEquals(1, p1.globalCurrentStreak)
 
-        // Second win on Expert -> streak 2 -> 1.25x -> 375 XP -> total 675 XP (Level 4: 100+150+200=450, remaining 225/250)
+        // Second win on Expert -> streak 2 -> 1.25x (375 XP) + 2 broken records (2 * 45 = 90 XP) = 465 XP
+        // Total = 300 + 465 = 765 XP -> Level 5 (100+150+200+250=700, remaining 65/300)
         val (p2, award2) = XpCalculator.recordWin(
             profile = p1,
             difficulty = Difficulty.EXPERT,
@@ -73,22 +74,64 @@ class XpCalculatorTest {
         )
         assertEquals(2, award2.newStreak)
         assertEquals(1.25, award2.streakMultiplier, 0.001)
-        assertEquals(375, award2.totalXpEarned)
-        assertEquals(4, award2.newLevel)
-        assertEquals(675L, p2.totalXp)
+        assertTrue(award2.beatBestTime)
+        assertTrue(award2.beatFewestMoves)
+        assertTrue(award2.belowAverageTime)
+        assertEquals(90, award2.recordBonusXp)
+        assertEquals(465, award2.totalXpEarned)
+        assertEquals(5, award2.newLevel)
+        assertEquals(765L, p2.totalXp)
         assertEquals(150L, p2.statsFor(Difficulty.EXPERT).bestTimeSeconds)
         assertEquals(95, p2.statsFor(Difficulty.EXPERT).fewestMoves)
 
         // Abandoning/losing resets current streaks while keeping bestStreak and XP
-        val p3 = XpCalculator.recordLossOrAbandon(p2, Difficulty.MEDIUM)
+        val p3 = XpCalculator.recordLossOrAbandon(p2, Difficulty.MEDIUM, elapsedSeconds = 60L)
         assertEquals(0, p3.globalCurrentStreak)
         assertEquals(2, p3.globalBestStreak)
-        assertEquals(675L, p3.totalXp)
+        assertEquals(765L, p3.totalXp)
         assertEquals(3, p3.totalGamesPlayed)
         assertEquals(2, p3.totalGamesWon)
+        assertEquals(390L, p3.overallTotalTimeSeconds)
+        assertEquals(130L, p3.overallAverageTimeSeconds)
         assertEquals(0, p3.statsFor(Difficulty.MEDIUM).currentStreak)
         assertFalse(XpCalculator.tierForLevel(10) == PlayerTier.SILVER)
         assertEquals(PlayerTier.GOLD, XpCalculator.tierForLevel(10))
         assertEquals(PlayerTier.LEGEND, XpCalculator.tierForLevel(50))
+    }
+
+    @Test
+    fun belowAverageTimeShowsWithoutBonusAndTotalTimeTracksAcrossGames() {
+        val (p1, firstAward) = XpCalculator.recordWin(
+            profile = PlayerProfile(),
+            difficulty = Difficulty.MEDIUM,
+            elapsedSeconds = 100L,
+            moves = 70,
+            score = 520,
+        )
+        assertFalse(firstAward.beatBestTime)
+        assertFalse(firstAward.beatFewestMoves)
+        assertFalse(firstAward.belowAverageTime)
+        assertEquals(0, firstAward.recordBonusXp)
+
+        // Record a slow abandoned game (500s) so average becomes (100+500)/2 = 300s while best remains 100s
+        val p2 = XpCalculator.recordLossOrAbandon(p1, Difficulty.MEDIUM, elapsedSeconds = 500L)
+        assertEquals(600L, p2.statsFor(Difficulty.MEDIUM).totalTimeSeconds)
+        assertEquals(300L, p2.statsFor(Difficulty.MEDIUM).averageTimeSeconds)
+
+        // Win in 200s (> 100s best time, < 300s average) with 90 moves (> 70 fewest moves) -> below average, 0 record bonus
+        val (p3, award3) = XpCalculator.recordWin(
+            profile = p2,
+            difficulty = Difficulty.MEDIUM,
+            elapsedSeconds = 200L,
+            moves = 90,
+            score = 520,
+        )
+        assertFalse(award3.beatBestTime)
+        assertFalse(award3.beatFewestMoves)
+        assertTrue(award3.belowAverageTime)
+        assertEquals(300L, award3.previousAverageTimeSeconds)
+        assertEquals(0, award3.recordBonusXp)
+        assertEquals(Difficulty.MEDIUM.baseXp, award3.totalXpEarned)
+        assertEquals(800L, p3.overallTotalTimeSeconds)
     }
 }

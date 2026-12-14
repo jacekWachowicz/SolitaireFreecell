@@ -6,8 +6,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +26,7 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -43,9 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Difficulty
@@ -100,7 +107,13 @@ fun VictoryDialog(
         startProgress
     }
 
-    Dialog(onDismissRequest = {}) {
+    Dialog(
+        onDismissRequest = onNavigateHome,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+        ),
+    ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = colors.surfaceContainerHigh,
@@ -155,6 +168,44 @@ fun VictoryDialog(
                     }
                 }
 
+                if (award.beatBestTime || award.beatFewestMoves || award.belowAverageTime) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val singleBonus = XpCalculator.singleRecordBonusXp(award.difficulty)
+                        if (award.beatBestTime) {
+                            RecordHighlightBanner(
+                                icon = Icons.Rounded.EmojiEvents,
+                                label = appString(R.string.new_record_best_time),
+                                bonusText = "+$singleBonus XP",
+                                containerColor = palette.xpGold.copy(alpha = 0.18f),
+                                contentColor = palette.xpGold,
+                            )
+                        }
+                        if (award.beatFewestMoves) {
+                            RecordHighlightBanner(
+                                icon = Icons.Rounded.EmojiEvents,
+                                label = appString(R.string.new_record_fewest_moves),
+                                bonusText = "+$singleBonus XP",
+                                containerColor = palette.xpGold.copy(alpha = 0.18f),
+                                contentColor = palette.xpGold,
+                            )
+                        }
+                        if (award.belowAverageTime) {
+                            val avgFormatted = formatElapsedTime(award.previousAverageTimeSeconds ?: 0L)
+                            RecordHighlightBanner(
+                                icon = Icons.Rounded.Timer,
+                                label = appString(R.string.below_average_time_banner, avgFormatted),
+                                bonusText = null,
+                                containerColor = colors.secondaryContainer.copy(alpha = 0.72f),
+                                contentColor = colors.onSecondaryContainer,
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Surface(
@@ -180,6 +231,14 @@ fun VictoryDialog(
                             value = formatMultiplier(award.streakMultiplier),
                             valueColor = colors.primary,
                         )
+                        if (award.recordBonusXp > 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            XpBreakdownRow(
+                                label = appString(R.string.record_bonus_row),
+                                value = "+${award.recordBonusXp} XP",
+                                valueColor = palette.xpGold,
+                            )
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         HorizontalDivider(color = colors.outlineVariant)
                         Spacer(modifier = Modifier.height(8.dp))
@@ -256,29 +315,45 @@ fun VictoryDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilledTonalButton(
                         onClick = onChangeDifficulty,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Text(
                             text = appString(R.string.change_difficulty),
                             fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     OutlinedButton(
                         onClick = onOpenStats,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Text(
                             text = appString(R.string.stats),
                             fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -302,6 +377,61 @@ fun VictoryDialog(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordHighlightBanner(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    bonusText: String?,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    color = contentColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (bonusText != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = bonusText,
+                    color = contentColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }

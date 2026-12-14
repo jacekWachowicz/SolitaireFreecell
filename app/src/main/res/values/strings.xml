@@ -67,8 +67,12 @@
     <string name="xp_earned_title">Experience Earned</string>
     <string name="base_xp_row">Base XP (%s)</string>
     <string name="streak_bonus_row">Streak Multiplier (%1$d in a row)</string>
+    <string name="record_bonus_row">Record Bonus</string>
     <string name="total_xp_row">Total XP Earned</string>
     <string name="level_up_banner">Level Up! You reached Level %d</string>
+    <string name="new_record_best_time">New Best Time!</string>
+    <string name="new_record_fewest_moves">New Fewest Moves!</string>
+    <string name="below_average_time_banner">Faster than average (%s)</string>
 
     <string name="no_more_moves_title">No More Moves</string>
     <string name="no_more_moves_message">There are no productive moves left on the board. You can undo your last moves, restart this deal, or start a new game.</string>
@@ -91,6 +95,8 @@
     <string name="stat_current_streak">Current Streak</string>
     <string name="stat_best_streak">Best Streak</string>
     <string name="stat_best_time">Best Time</string>
+    <string name="stat_average_time">Average Time</string>
+    <string name="stat_total_time">Total Time</string>
     <string name="stat_fewest_moves">Fewest Moves</string>
     <string name="stat_highest_score">Highest Score</string>
     <string name="stat_current_multiplier">XP Multiplier</string>

@@ -42,6 +42,7 @@ import com.solitaire.freecell.domain.model.Rank
 import com.solitaire.freecell.domain.model.Suit
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
 import com.solitaire.freecell.ui.components.CARD_CORNER_RADIUS
+import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -82,6 +83,7 @@ fun VictoryCelebrationOverlay(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val palette = LocalSolitaireCardPalette.current
     var frameTick by remember { mutableLongStateOf(0L) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var trailBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -138,6 +140,17 @@ fun VictoryCelebrationOverlay(
 
     // Reusable Android paints & paths for high-speed offscreen card stamping
     val stampResources = remember { StampDrawResources() }
+    val isDarkCardFace =
+        (palette.cardFace.red * 0.299f + palette.cardFace.green * 0.587f + palette.cardFace.blue * 0.114f) < 0.35f
+    stampResources.cardFillPaint.color = palette.cardFace.toArgb()
+    stampResources.cardBorderPaint.color = if (isDarkCardFace) {
+        palette.cardBorder.toArgb()
+    } else {
+        android.graphics.Color.rgb(38, 43, 50)
+    }
+    stampResources.redPaint.color = palette.cardRed.toArgb()
+    stampResources.blackPaint.color = palette.cardBlack.toArgb()
+    stampResources.useLightShadowOnBlackEmoji = isDarkCardFace
 
     LaunchedEffect(frozenPiles) {
         val random = Random(System.currentTimeMillis())
@@ -389,6 +402,7 @@ private class StampDrawResources {
         textAlign = Paint.Align.CENTER
     }
     val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    var useLightShadowOnBlackEmoji: Boolean = false
     val cardRect = RectF()
     val clipPath = AndroidPath()
     val suitPath = AndroidPath()
@@ -425,6 +439,11 @@ private fun drawStampedCard(
 
     // Header suit emoji (top-right)
     res.emojiPaint.textSize = cardW * 0.21f
+    if (!isRed && res.useLightShadowOnBlackEmoji) {
+        res.emojiPaint.setShadowLayer(4f, 0f, 0f, android.graphics.Color.argb(145, 255, 255, 255))
+    } else {
+        res.emojiPaint.clearShadowLayer()
+    }
     val headerEmojiY = top + padY - cardW * 0.01f
     canvas.drawText(card.suit.emoji, left + cardW - padX - cardW * 0.11f, headerEmojiY, res.emojiPaint)
 

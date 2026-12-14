@@ -67,8 +67,12 @@
     <string name="xp_earned_title">Zdobyte doświadczenie</string>
     <string name="base_xp_row">Bazowe XP (%s)</string>
     <string name="streak_bonus_row">Mnożnik serii (%1$d z rzędu)</string>
+    <string name="record_bonus_row">Premia za rekord</string>
     <string name="total_xp_row">Łącznie zdobyte XP</string>
     <string name="level_up_banner">Awans! Osiągnięto poziom %d</string>
+    <string name="new_record_best_time">Nowy rekord czasu!</string>
+    <string name="new_record_fewest_moves">Nowy rekord ruchów!</string>
+    <string name="below_average_time_banner">Czas poniżej średniej (%s)</string>
 
     <string name="no_more_moves_title">Brak dostępnych ruchów</string>
     <string name="no_more_moves_message">Nie ma już żadnych produktywnych ruchów na stole. Możesz cofnąć ostatnie ruchy, powtórzyć to rozdanie albo zacząć nową grę.</string>
@@ -91,6 +95,8 @@
     <string name="stat_current_streak">Aktualna seria</string>
     <string name="stat_best_streak">Najlepsza seria</string>
     <string name="stat_best_time">Najlepszy czas</string>
+    <string name="stat_average_time">Średni czas</string>
+    <string name="stat_total_time">Łączny czas</string>
     <string name="stat_fewest_moves">Najmniej ruchów</string>
     <string name="stat_highest_score">Najwyższy wynik</string>
     <string name="stat_current_multiplier">Mnożnik XP</string>

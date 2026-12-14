@@ -118,22 +118,8 @@ fun TablePatternBackground(
                         }
 
                         ThemeRegistry.THEME_AMOLED_MINIMAL -> {
-                            val step = 22.dp.toPx()
-                            val radius = 0.9.dp.toPx()
-                            val dotColor = tint.copy(alpha = if (isDark) 0.065f else 0.05f)
-                            val dotsPath = Path()
-
-                            var y = step / 2f
-                            while (y < h) {
-                                var x = step / 2f
-                                while (x < w) {
-                                    dotsPath.addOval(Rect(center = Offset(x, y), radius = radius))
-                                    x += step
-                                }
-                                y += step
-                            }
                             onDrawBehind {
-                                drawPath(path = dotsPath, color = dotColor)
+                                // Pure unpatterned surface
                             }
                         }
 

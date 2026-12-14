@@ -6,8 +6,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solitaire.freecell.R
@@ -54,9 +58,26 @@ import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.theme.TablePatternBackground
 
 fun formatElapsedTime(seconds: Long): String {
-    val mins = seconds / 60
-    val secs = seconds % 60
-    return "%02d:%02d".format(mins, secs)
+    val clean = seconds.coerceAtLeast(0L)
+    val hours = clean / 3600L
+    val mins = (clean % 3600L) / 60L
+    val secs = clean % 60L
+    return if (hours > 0L) {
+        "%d:%02d:%02d".format(hours, mins, secs)
+    } else {
+        "%02d:%02d".format(mins, secs)
+    }
+}
+
+fun formatTotalPlayTime(seconds: Long): String {
+    val clean = seconds.coerceAtLeast(0L)
+    val hours = clean / 3600L
+    val mins = (clean % 3600L) / 60L
+    return if (hours > 0L) {
+        "${hours}h %02dm".format(mins)
+    } else {
+        formatElapsedTime(clean)
+    }
 }
 
 @Composable
@@ -186,6 +207,8 @@ fun StatsScreen(
                     fewestMoves = fewestMoves,
                     highestScore = highestScore,
                     multiplierLabel = "${formatMultiplier(multiplier)} XP",
+                    averageTime = profile.overallAverageTimeSeconds,
+                    totalTime = profile.overallTotalTimeSeconds,
                 )
             } else {
                 val stats = profile.statsFor(diff)
@@ -200,6 +223,8 @@ fun StatsScreen(
                     fewestMoves = stats.fewestMoves,
                     highestScore = stats.highestScore,
                     multiplierLabel = "${formatMultiplier(multiplier)} XP",
+                    averageTime = stats.averageTimeSeconds,
+                    totalTime = null,
                 )
             }
 
@@ -261,42 +286,69 @@ private fun StatsGrid(
     fewestMoves: Int?,
     highestScore: Int,
     multiplierLabel: String,
+    averageTime: Long?,
+    totalTime: Long?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            StatTile(appString(R.string.stat_games_played), gamesPlayed.toString(), Modifier.weight(1f))
-            StatTile(appString(R.string.stat_games_won), gamesWon.toString(), Modifier.weight(1f))
-            StatTile(appString(R.string.stat_win_rate), "$winRate%", Modifier.weight(1f))
+            StatTile(appString(R.string.stat_games_played), gamesPlayed.toString(), Modifier.weight(1f).fillMaxHeight())
+            StatTile(appString(R.string.stat_games_won), gamesWon.toString(), Modifier.weight(1f).fillMaxHeight())
+            StatTile(appString(R.string.stat_win_rate), "$winRate%", Modifier.weight(1f).fillMaxHeight())
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            StatTile(appString(R.string.stat_current_streak), currentStreak.toString(), Modifier.weight(1f))
-            StatTile(appString(R.string.stat_best_streak), bestStreak.toString(), Modifier.weight(1f))
-            StatTile(appString(R.string.stat_current_multiplier), multiplierLabel, Modifier.weight(1f))
+            StatTile(appString(R.string.stat_current_streak), currentStreak.toString(), Modifier.weight(1f).fillMaxHeight())
+            StatTile(appString(R.string.stat_best_streak), bestStreak.toString(), Modifier.weight(1f).fillMaxHeight())
+            StatTile(appString(R.string.stat_current_multiplier), multiplierLabel, Modifier.weight(1f).fillMaxHeight())
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             StatTile(
                 appString(R.string.stat_best_time),
                 bestTime?.let(::formatElapsedTime) ?: "—",
-                Modifier.weight(1f),
+                Modifier.weight(1f).fillMaxHeight(),
             )
             StatTile(
                 appString(R.string.stat_fewest_moves),
                 fewestMoves?.toString() ?: "—",
-                Modifier.weight(1f),
+                Modifier.weight(1f).fillMaxHeight(),
             )
             StatTile(
                 appString(R.string.stat_highest_score),
                 if (highestScore > 0) highestScore.toString() else "—",
-                Modifier.weight(1f),
+                Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (totalTime != null) {
+                StatTile(
+                    appString(R.string.stat_total_time),
+                    if (totalTime > 0L) formatTotalPlayTime(totalTime) else "—",
+                    Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+            StatTile(
+                appString(R.string.stat_average_time),
+                averageTime?.let(::formatElapsedTime) ?: "—",
+                Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }
@@ -316,14 +368,20 @@ private fun StatTile(
         tonalElevation = 1.dp,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = value,
                 color = colors.primary,
-                fontSize = 20.sp,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -331,6 +389,7 @@ private fun StatTile(
                 color = colors.onSurfaceVariant,
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
+                textAlign = TextAlign.Center,
                 maxLines = 2,
             )
         }

@@ -124,7 +124,11 @@ class MainActivity : ComponentActivity() {
             var backSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
             var wasFromPredictiveBack by remember { mutableStateOf(false) }
 
-            val isZenActiveOnGame = uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode
+            val isVictoryActive =
+                uiState.currentScreen == AppScreen.GAME &&
+                    (uiState.victoryAward != null || uiState.gameState?.isWon == true)
+            val isZenActiveOnGame =
+                uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode && !isVictoryActive
 
             fun applyStatusBarVisibility(hidden: Boolean) {
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -166,7 +170,9 @@ class MainActivity : ComponentActivity() {
             }
 
             PredictiveBackHandler(enabled = uiState.currentScreen != AppScreen.HOME) { progress ->
-                val zenActive = uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode
+                val isVictory = uiState.currentScreen == AppScreen.GAME &&
+                    (uiState.victoryAward != null || uiState.gameState?.isWon == true)
+                val zenActive = uiState.currentScreen == AppScreen.GAME && uiState.settings.zenMode && !isVictory
                 isZenBackGesture = zenActive
                 try {
                     progress.collect { event ->

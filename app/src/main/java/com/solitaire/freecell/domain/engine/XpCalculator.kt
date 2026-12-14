@@ -45,6 +45,13 @@ object XpCalculator {
         }
     }
 
+    fun singleRecordBonusXp(difficulty: Difficulty): Int = when (difficulty) {
+        Difficulty.EASY -> 10
+        Difficulty.MEDIUM -> 15
+        Difficulty.HARD -> 25
+        Difficulty.EXPERT -> 45
+    }
+
     fun calculateXpEarned(difficulty: Difficulty, streak: Int): Int {
         val multiplier = streakMultiplier(streak)
         return (difficulty.baseXp * multiplier).roundToInt()
@@ -57,25 +64,35 @@ object XpCalculator {
         moves: Int,
         score: Int,
     ): Pair<PlayerProfile, XpAward> {
+        val cleanElapsed = elapsedSeconds.coerceAtLeast(0L)
         val previousProgress = calculateLevelProgress(profile.totalXp)
         val newGlobalStreak = profile.globalCurrentStreak + 1
         val newGlobalBestStreak = maxOf(profile.globalBestStreak, newGlobalStreak)
         val multiplier = streakMultiplier(newGlobalStreak)
-        val xpEarned = (difficulty.baseXp * multiplier).roundToInt()
+
+        val currentDiffStats = profile.statsFor(difficulty)
+        val prevAvgTime = currentDiffStats.averageTimeSeconds
+        val isBelowAvgTime = prevAvgTime != null && cleanElapsed < prevAvgTime
+        val isNewBestTime = currentDiffStats.bestTimeSeconds != null && cleanElapsed < currentDiffStats.bestTimeSeconds
+        val isNewFewestMoves = currentDiffStats.fewestMoves != null && moves < currentDiffStats.fewestMoves
+        val brokenRecordsCount = (if (isNewBestTime) 1 else 0) + (if (isNewFewestMoves) 1 else 0)
+        val recordBonus = brokenRecordsCount * singleRecordBonusXp(difficulty)
+
+        val xpEarned = (difficulty.baseXp * multiplier).roundToInt() + recordBonus
         val newTotalXp = profile.totalXp + xpEarned
         val newProgress = calculateLevelProgress(newTotalXp)
 
-        val currentDiffStats = profile.statsFor(difficulty)
         val nextDiffStreak = currentDiffStats.currentStreak + 1
         val updatedDiffStats = DifficultyStats(
             gamesPlayed = currentDiffStats.gamesPlayed + 1,
             gamesWon = currentDiffStats.gamesWon + 1,
             currentStreak = nextDiffStreak,
             bestStreak = maxOf(currentDiffStats.bestStreak, nextDiffStreak),
-            bestTimeSeconds = currentDiffStats.bestTimeSeconds?.let { minOf(it, elapsedSeconds) }
-                ?: elapsedSeconds,
+            bestTimeSeconds = currentDiffStats.bestTimeSeconds?.let { minOf(it, cleanElapsed) }
+                ?: cleanElapsed,
             fewestMoves = currentDiffStats.fewestMoves?.let { minOf(it, moves) } ?: moves,
             highestScore = maxOf(currentDiffStats.highestScore, score),
+            totalTimeSeconds = currentDiffStats.effectiveTotalTimeSeconds + cleanElapsed,
         )
 
         val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
@@ -88,6 +105,7 @@ object XpCalculator {
             globalBestStreak = newGlobalBestStreak,
             totalGamesPlayed = profile.totalGamesPlayed + 1,
             totalGamesWon = profile.totalGamesWon + 1,
+            totalTimeSeconds = profile.overallTotalTimeSeconds + cleanElapsed,
             statsByDifficulty = updatedMap,
         )
 
@@ -101,6 +119,11 @@ object XpCalculator {
             newLevel = newProgress.level,
             leveledUp = newProgress.level > previousProgress.level,
             levelsGained = (newProgress.level - previousProgress.level).coerceAtLeast(0),
+            recordBonusXp = recordBonus,
+            beatBestTime = isNewBestTime,
+            beatFewestMoves = isNewFewestMoves,
+            belowAverageTime = isBelowAvgTime,
+            previousAverageTimeSeconds = prevAvgTime,
         )
         return updatedProfile to award
     }
@@ -108,11 +131,14 @@ object XpCalculator {
     fun recordLossOrAbandon(
         profile: PlayerProfile,
         difficulty: Difficulty,
+        elapsedSeconds: Long = 0L,
     ): PlayerProfile {
+        val cleanElapsed = elapsedSeconds.coerceAtLeast(0L)
         val currentDiffStats = profile.statsFor(difficulty)
         val updatedDiffStats = currentDiffStats.copy(
             gamesPlayed = currentDiffStats.gamesPlayed + 1,
             currentStreak = 0,
+            totalTimeSeconds = currentDiffStats.effectiveTotalTimeSeconds + cleanElapsed,
         )
         val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
             put(difficulty, updatedDiffStats)
@@ -120,6 +146,27 @@ object XpCalculator {
         return profile.copy(
             globalCurrentStreak = 0,
             totalGamesPlayed = profile.totalGamesPlayed + 1,
+            totalTimeSeconds = profile.overallTotalTimeSeconds + cleanElapsed,
+            statsByDifficulty = updatedMap,
+        )
+    }
+
+    fun recordAdditionalPlayTime(
+        profile: PlayerProfile,
+        difficulty: Difficulty,
+        elapsedSeconds: Long,
+    ): PlayerProfile {
+        val cleanElapsed = elapsedSeconds.coerceAtLeast(0L)
+        if (cleanElapsed == 0L) return profile
+        val currentDiffStats = profile.statsFor(difficulty)
+        val updatedDiffStats = currentDiffStats.copy(
+            totalTimeSeconds = currentDiffStats.effectiveTotalTimeSeconds + cleanElapsed,
+        )
+        val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
+            put(difficulty, updatedDiffStats)
+        }
+        return profile.copy(
+            totalTimeSeconds = profile.overallTotalTimeSeconds + cleanElapsed,
             statsByDifficulty = updatedMap,
         )
     }

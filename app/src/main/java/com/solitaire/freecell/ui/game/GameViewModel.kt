@@ -325,13 +325,37 @@ class GameViewModel(
         viewModelScope.launch {
             if (isAbandoningActiveStartedGame) {
                 storage.updateProfile { profile ->
-                    XpCalculator.recordLossOrAbandon(profile, activeGame!!.difficulty)
+                    XpCalculator.recordLossOrAbandon(
+                        profile = profile,
+                        difficulty = activeGame!!.difficulty,
+                        elapsedSeconds = activeGame.elapsedSeconds,
+                    )
+                }
+            } else if (activeGame != null && activeGame.hasStarted && !activeGame.isWon && activeGame.elapsedSeconds > 0L) {
+                storage.updateProfile { profile ->
+                    XpCalculator.recordAdditionalPlayTime(
+                        profile = profile,
+                        difficulty = activeGame.difficulty,
+                        elapsedSeconds = activeGame.elapsedSeconds,
+                    )
                 }
             } else if (activeGame == null && currentState.savedGamePreview != null) {
                 val preview = currentState.savedGamePreview
                 if (preview.state.hasStarted && !preview.state.isWon && !preview.hasRecordedLossOnRestart) {
                     storage.updateProfile { profile ->
-                        XpCalculator.recordLossOrAbandon(profile, preview.state.difficulty)
+                        XpCalculator.recordLossOrAbandon(
+                            profile = profile,
+                            difficulty = preview.state.difficulty,
+                            elapsedSeconds = preview.state.elapsedSeconds,
+                        )
+                    }
+                } else if (preview.state.hasStarted && !preview.state.isWon && preview.state.elapsedSeconds > 0L) {
+                    storage.updateProfile { profile ->
+                        XpCalculator.recordAdditionalPlayTime(
+                            profile = profile,
+                            difficulty = preview.state.difficulty,
+                            elapsedSeconds = preview.state.elapsedSeconds,
+                        )
                     }
                 }
             }
@@ -434,9 +458,21 @@ class GameViewModel(
             var recordedLoss = currentState.hasRecordedLossForCurrentGame
             if (activeGame.hasStarted && !activeGame.isWon && !recordedLoss) {
                 storage.updateProfile { profile ->
-                    XpCalculator.recordLossOrAbandon(profile, activeGame.difficulty)
+                    XpCalculator.recordLossOrAbandon(
+                        profile = profile,
+                        difficulty = activeGame.difficulty,
+                        elapsedSeconds = activeGame.elapsedSeconds,
+                    )
                 }
                 recordedLoss = true
+            } else if (activeGame.hasStarted && !activeGame.isWon && activeGame.elapsedSeconds > 0L) {
+                storage.updateProfile { profile ->
+                    XpCalculator.recordAdditionalPlayTime(
+                        profile = profile,
+                        difficulty = activeGame.difficulty,
+                        elapsedSeconds = activeGame.elapsedSeconds,
+                    )
+                }
             }
 
             val resetGame = FreeCellRules.restartDeal(activeGame)

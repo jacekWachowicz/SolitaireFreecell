@@ -21,9 +21,20 @@ data class DifficultyStats(
     val bestTimeSeconds: Long? = null,
     val fewestMoves: Int? = null,
     val highestScore: Int = 0,
+    val totalTimeSeconds: Long = 0L,
 ) {
     val winRatePercent: Int
         get() = if (gamesPlayed == 0) 0 else ((gamesWon * 100.0) / gamesPlayed).toInt()
+
+    val effectiveTotalTimeSeconds: Long
+        get() = if (totalTimeSeconds > 0L) totalTimeSeconds else (bestTimeSeconds ?: 0L)
+
+    val averageTimeSeconds: Long?
+        get() = if (gamesPlayed > 0 && effectiveTotalTimeSeconds > 0L) {
+            effectiveTotalTimeSeconds / gamesPlayed
+        } else {
+            null
+        }
 }
 
 @Serializable
@@ -33,10 +44,24 @@ data class PlayerProfile(
     val globalBestStreak: Int = 0,
     val totalGamesPlayed: Int = 0,
     val totalGamesWon: Int = 0,
+    val totalTimeSeconds: Long = 0L,
     val statsByDifficulty: Map<Difficulty, DifficultyStats> = emptyMap(),
 ) {
     val overallWinRatePercent: Int
         get() = if (totalGamesPlayed == 0) 0 else ((totalGamesWon * 100.0) / totalGamesPlayed).toInt()
+
+    val overallTotalTimeSeconds: Long
+        get() {
+            val summed = Difficulty.entries.sumOf { statsFor(it).effectiveTotalTimeSeconds }
+            return maxOf(totalTimeSeconds, summed)
+        }
+
+    val overallAverageTimeSeconds: Long?
+        get() = if (totalGamesPlayed > 0 && overallTotalTimeSeconds > 0L) {
+            overallTotalTimeSeconds / totalGamesPlayed
+        } else {
+            null
+        }
 
     fun statsFor(difficulty: Difficulty): DifficultyStats =
         statsByDifficulty[difficulty] ?: DifficultyStats()
@@ -67,4 +92,9 @@ data class XpAward(
     val newLevel: Int,
     val leveledUp: Boolean,
     val levelsGained: Int,
+    val recordBonusXp: Int = 0,
+    val beatBestTime: Boolean = false,
+    val beatFewestMoves: Boolean = false,
+    val belowAverageTime: Boolean = false,
+    val previousAverageTimeSeconds: Long? = null,
 )
