@@ -40,11 +40,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,7 +59,6 @@ import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
-import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 import com.solitaire.freecell.ui.theme.TablePatternBackground
 
 @Composable
@@ -100,8 +96,6 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val palette = LocalSolitaireCardPalette.current
-    val isDark = LocalIsDarkTheme.current
     val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
     val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
 
@@ -113,9 +107,9 @@ fun HomeScreen(
         ) {
             val isLandscape = maxWidth > maxHeight
             val heroHeight = if (isLandscape) {
-                136.dp
+                144.dp
             } else {
-                (maxHeight * 0.37f).coerceIn(250.dp, 340.dp)
+                (maxHeight * 0.37f).coerceIn(255.dp, 340.dp)
             }
 
             Column(
@@ -125,49 +119,13 @@ fun HomeScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Samsung One UI Reachability Top Hero Header with real-card cascade banner
+                // Samsung One UI Reachability Top Hero Header with orbiting mini-card pill border
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(heroHeight),
                     contentAlignment = Alignment.Center,
                 ) {
-                    HomeHeroCardPattern(
-                        isLandscape = isLandscape,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-
-                    // Two-layer theme-adaptive scrim: vertical table veil + radial spotlight behind title
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to palette.tableCenter.copy(alpha = if (isDark) 0.36f else 0.46f),
-                                    0.48f to palette.tableCenter.copy(alpha = if (isDark) 0.28f else 0.38f),
-                                    0.86f to palette.tableCenter.copy(alpha = if (isDark) 0.10f else 0.16f),
-                                    1.0f to Color.Transparent,
-                                ),
-                            )
-                            .drawBehind {
-                                val spotlightCenter = if (isLandscape) {
-                                    Offset(size.width * 0.24f, size.height * 0.50f)
-                                } else {
-                                    Offset(size.width * 0.50f, size.height * 0.46f)
-                                }
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        0.0f to palette.tableCenter.copy(alpha = if (isDark) 0.90f else 0.88f),
-                                        0.45f to palette.tableCenter.copy(alpha = 0.70f),
-                                        0.78f to palette.tableCenter.copy(alpha = 0.22f),
-                                        1.0f to Color.Transparent,
-                                        center = spotlightCenter,
-                                        radius = maxOf(size.width, size.height) * 0.55f,
-                                    ),
-                                )
-                            },
-                    )
-
                     // Foreground One UI Header Title + Reachable Action Buttons
                     Box(
                         modifier = Modifier
@@ -177,50 +135,46 @@ fun HomeScreen(
                             .displayCutoutPadding()
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                     ) {
-                        Column(
+                        HeroCardOrbitPill(
+                            isLandscape = isLandscape,
                             modifier = Modifier
                                 .align(if (isLandscape) Alignment.CenterStart else Alignment.Center)
-                                .padding(bottom = if (isLandscape) 0.dp else 18.dp),
-                            horizontalAlignment = if (isLandscape) Alignment.Start else Alignment.CenterHorizontally,
+                                .padding(bottom = if (isLandscape) 0.dp else 28.dp),
                         ) {
-                            Text(
-                                text = appString(R.string.app_name),
-                                color = colors.onBackground,
-                                fontSize = if (isLandscape) 26.sp else 33.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-0.5).sp,
-                                textAlign = if (isLandscape) TextAlign.Start else TextAlign.Center,
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    shadow = Shadow(
-                                        color = if (isDark) {
-                                            Color.Black.copy(alpha = 0.65f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.72f)
-                                        },
-                                        offset = Offset(0f, 2f),
-                                        blurRadius = 10f,
-                                    ),
-                                ),
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = colors.surfaceContainerLow.copy(alpha = 0.84f),
-                                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
-                                    text = appString(R.string.app_subtitle),
-                                    color = colors.primary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                    text = appString(R.string.app_name),
+                                    color = colors.onBackground,
+                                    fontSize = if (isLandscape) 21.sp else 28.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-0.5).sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.headlineMedium,
                                 )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colors.surfaceContainerLow.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
+                                ) {
+                                    Text(
+                                        text = appString(R.string.app_subtitle),
+                                        color = colors.primary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                    )
+                                }
                             }
                         }
 
-                        // Reachable utility actions tucked at the bottom-end of the hero header
+                        // Reachable utility actions tucked at the end of the hero header
                         Row(
-                            modifier = Modifier.align(Alignment.BottomEnd),
+                            modifier = Modifier.align(if (isLandscape) Alignment.CenterEnd else Alignment.BottomEnd),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             FilledTonalIconButton(
