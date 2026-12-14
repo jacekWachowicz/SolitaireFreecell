@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.solitaire.freecell.domain.model.GameState
@@ -31,7 +32,7 @@ fun MiniSavedBoardPreview(
     val cardWidth = 14.5.dp
     val cardHeight = cardWidth / CARD_ASPECT_RATIO
     val colGap = 2.5.dp
-    val maxCardsPerColumn = 6
+    val maxCardsPerColumn = 7
     val stepY = 11.dp
     val boardHeight = cardHeight + stepY * (maxCardsPerColumn - 1)
     val boardAlpha = if (isDark) 0.42f else 0.48f
@@ -55,12 +56,13 @@ fun MiniSavedBoardPreview(
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = (-10).dp)
+                .offset(x = 24.dp)
                 .height(boardHeight)
                 .graphicsLayer {
+                    transformOrigin = TransformOrigin(1f, 0.5f)
                     rotationZ = 18f
-                    scaleX = 1.06f
-                    scaleY = 1.06f
+                    scaleX = 1.5f
+                    scaleY = 1.5f
                     alpha = boardAlpha
                 },
             horizontalArrangement = Arrangement.spacedBy(colGap),

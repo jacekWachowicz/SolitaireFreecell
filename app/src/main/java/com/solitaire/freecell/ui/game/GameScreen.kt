@@ -900,37 +900,36 @@ fun GameScreen(
                             }
                         }
 
-                        // Non-modal Preparing Board status pill while deal solver searches
+                        // Non-modal Preparing Board status pill centered over the board while deal solver searches
                         androidx.compose.animation.AnimatedVisibility(
                             visible = uiState.isGeneratingDeal,
                             enter = fadeIn(tween(durationMillis = 150)),
                             exit = fadeOut(tween(durationMillis = 180)),
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 12.dp)
+                                .align(Alignment.Center)
                                 .zIndex(90f),
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = colors.surfaceContainerHigh.copy(alpha = 0.94f),
-                                tonalElevation = 4.dp,
-                                shadowElevation = 6.dp,
+                                color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                                tonalElevation = 6.dp,
+                                shadowElevation = 10.dp,
                                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.5.dp,
                                         color = colors.primary,
                                     )
                                     Text(
                                         text = appString(R.string.preparing_board),
                                         color = colors.onSurface,
-                                        fontSize = 13.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                     )

@@ -56,6 +56,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solitaire.freecell.ui.components.SettingsDialog
+import com.solitaire.freecell.ui.components.rememberIsPowerSaveMode
 import com.solitaire.freecell.ui.game.AppScreen
 import com.solitaire.freecell.ui.game.GameScreen
 import com.solitaire.freecell.ui.game.GameViewModel
@@ -240,7 +241,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val homeOrbitController = rememberHomeOrbitController()
+                    val isPowerSave = rememberIsPowerSaveMode()
+                    val isHomeVisible = uiState.currentScreen == AppScreen.HOME || showPredictiveOverlay
+                    val homeOrbitController = rememberHomeOrbitController(
+                        isAnimating = isHomeVisible && !isPowerSave,
+                    )
 
                     Box(
                         modifier = Modifier

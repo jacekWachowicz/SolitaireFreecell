@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -97,6 +98,7 @@ data class FallingOrbitCard(
 class HomeOrbitController(
     private val scope: CoroutineScope,
 ) {
+    var orbitPhase by mutableFloatStateOf(0f)
     val slotCards = OrbitInitialCards
     val slotAlphas = mutableStateMapOf<Int, Float>()
     val fallingCards = mutableStateListOf<FallingOrbitCard>()
@@ -154,9 +156,25 @@ class HomeOrbitController(
 }
 
 @Composable
-fun rememberHomeOrbitController(): HomeOrbitController {
+fun rememberHomeOrbitController(isAnimating: Boolean): HomeOrbitController {
     val scope = rememberCoroutineScope()
-    return remember(scope) { HomeOrbitController(scope) }
+    val controller = remember(scope) { HomeOrbitController(scope) }
+
+    LaunchedEffect(isAnimating) {
+        if (!isAnimating) return@LaunchedEffect
+        var lastNanos = 0L
+        while (isActive) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos != 0L) {
+                    val dtSec = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    controller.orbitPhase = (controller.orbitPhase + dtSec / 20f) % 1f
+                }
+                lastNanos = frameNanos
+            }
+        }
+    }
+
+    return controller
 }
 
 private fun samplePillPoint(
@@ -238,24 +256,13 @@ fun HeroCardOrbitPill(
         val outerWidthPx = pillWidthPx + cardHeightPx
         val outerHeightPx = pillHeightPx + maxOf(cardWidthPx, cardHeightPx)
 
-        val slotPoints = remember(cardCount, straightPx, radiusPx, perimeterPx) {
-            List(cardCount) { index ->
-                val baseDistancePx = (index.toFloat() / cardCount.toFloat()) * perimeterPx
-                samplePillPoint(
-                    distancePx = baseDistancePx,
-                    straightPx = straightPx,
-                    radiusPx = radiusPx,
-                )
-            }
-        }
-
         Box(
             modifier = Modifier
                 .size(width = outerWidthDp, height = outerHeightDp)
                 .onGloballyPositioned { coords ->
                     pillCenterInRoot = coords.boundsInRoot().center
                 }
-                .pointerInput(slotPoints, outerWidthPx, outerHeightPx, cardWidthPx, cardHeightPx) {
+                .pointerInput(cardCount, perimeterPx, outerWidthPx, outerHeightPx, cardWidthPx, cardHeightPx) {
                     detectTapGestures { tapOffset ->
                         val relTap = Offset(
                             x = tapOffset.x - outerWidthPx * 0.5f,
@@ -265,11 +272,17 @@ fun HeroCardOrbitPill(
                         var bestIndex = -1
                         var bestDist = maxHitDist
                         var bestPoint = Triple(0f, 0f, 0f)
+                        val phaseOffsetPx = controller.orbitPhase * perimeterPx
 
-                        for (index in slotPoints.indices) {
+                        for (index in 0 until cardCount) {
                             val currentAlpha = controller.slotAlphas[index] ?: 1f
                             if (currentAlpha < 0.99f) continue
-                            val pt = slotPoints[index]
+                            val baseDistancePx = (index.toFloat() / cardCount.toFloat()) * perimeterPx
+                            val pt = samplePillPoint(
+                                distancePx = baseDistancePx + phaseOffsetPx,
+                                straightPx = straightPx,
+                                radiusPx = radiusPx,
+                            )
                             val d = hypot(relTap.x - pt.first, relTap.y - pt.second)
                             if (d < bestDist) {
                                 bestDist = d
@@ -307,11 +320,11 @@ fun HeroCardOrbitPill(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            for (index in slotPoints.indices) {
+            for (index in 0 until cardCount) {
                 val cardAlpha = controller.slotAlphas[index] ?: 1f
                 if (cardAlpha <= 0.005f) continue
                 val card = controller.slotCards[index]
-                val pt = slotPoints[index]
+                val baseDistancePx = (index.toFloat() / cardCount.toFloat()) * perimeterPx
 
                 MiniPlayingCardView(
                     card = card,
@@ -319,6 +332,11 @@ fun HeroCardOrbitPill(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .graphicsLayer {
+                            val pt = samplePillPoint(
+                                distancePx = baseDistancePx + controller.orbitPhase * perimeterPx,
+                                straightPx = straightPx,
+                                radiusPx = radiusPx,
+                            )
                             translationX = pt.first
                             translationY = pt.second
                             rotationZ = pt.third + 90f

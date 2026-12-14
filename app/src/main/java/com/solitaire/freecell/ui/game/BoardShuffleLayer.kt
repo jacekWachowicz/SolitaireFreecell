@@ -2,6 +2,7 @@ package com.solitaire.freecell.ui.game
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.zIndex
 import com.solitaire.freecell.domain.engine.DealGenerator
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.ui.components.PlayingCardView
+import com.solitaire.freecell.ui.components.rememberIsPowerSaveMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
@@ -157,6 +159,86 @@ fun BoardShuffleLayer(
             isLandscape = isLandscape,
             density = density,
         )
+    }
+
+    val isPowerSave = rememberIsPowerSaveMode()
+    val reducedMotion = remember(shuffleGenerationId) { isPowerSave }
+
+    if (reducedMotion) {
+        val crossfade = remember(shuffleGenerationId) { Animatable(0f) }
+
+        LaunchedEffect(shuffleGenerationId, isGeneratingDeal) {
+            if (shuffleGenerationId > 0L && !isGeneratingDeal) {
+                crossfade.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 380, easing = LinearEasing),
+                )
+                latestOnSettleFinished(shuffleGenerationId)
+            }
+        }
+
+        val finalSlots = remember(
+            finalTableau,
+            isGeneratingDeal,
+            boardWidthPx,
+            cardWidthPx,
+            cardHeight,
+            availableTableauHeight,
+            isLandscape,
+        ) {
+            if (isGeneratingDeal) {
+                emptyMap()
+            } else {
+                computeCardSlotsPx(
+                    tableau = finalTableau,
+                    boardWidthPx = boardWidthPx,
+                    cardWidthPx = cardWidthPx,
+                    cardHeight = cardHeight,
+                    availableTableauHeight = availableTableauHeight,
+                    isLandscape = isLandscape,
+                    density = density,
+                )
+            }
+        }
+
+        Box(modifier = modifier.fillMaxSize()) {
+            for (card in deck) {
+                val slot = unshuffledSlots[card.id]
+                val pos = slot?.first ?: Offset.Zero
+                PlayingCardView(
+                    card = card,
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .height(cardHeight)
+                        .zIndex(slot?.second ?: 0f)
+                        .graphicsLayer {
+                            translationX = pos.x
+                            translationY = pos.y
+                            alpha = 1f - crossfade.value
+                        },
+                )
+            }
+
+            if (!isGeneratingDeal) {
+                for (card in deck) {
+                    val slot = finalSlots[card.id]
+                    val pos = slot?.first ?: Offset.Zero
+                    PlayingCardView(
+                        card = card,
+                        modifier = Modifier
+                            .width(cardWidth)
+                            .height(cardHeight)
+                            .zIndex(20f + (slot?.second ?: 0f))
+                            .graphicsLayer {
+                                translationX = pos.x
+                                translationY = pos.y
+                                alpha = crossfade.value
+                            },
+                    )
+                }
+            }
+        }
+        return
     }
 
     var fromSlots by remember(shuffleGenerationId) { mutableStateOf(unshuffledSlots) }

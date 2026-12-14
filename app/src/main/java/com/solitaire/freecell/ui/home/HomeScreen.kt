@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -419,17 +421,27 @@ private fun HomeUtilityButtons(
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(
+        FilledTonalButton(
             onClick = onOpenStats,
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
+            shape = CircleShape,
+            contentPadding = PaddingValues(start = 14.dp, end = 16.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = colors.surfaceContainerHigh.copy(alpha = 0.90f),
                 contentColor = colors.onSurface,
             ),
         ) {
             Icon(
                 imageVector = Icons.Rounded.BarChart,
-                contentDescription = appString(R.string.stats),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = appString(R.string.stats),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
             )
         }
         FilledTonalIconButton(
