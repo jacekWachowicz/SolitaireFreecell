@@ -1,6 +1,7 @@
 package com.solitaire.freecell.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,8 +38,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.solitaire.freecell.R
 import com.solitaire.freecell.ui.i18n.appString
 
@@ -45,17 +46,19 @@ fun TutorialDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
     val configuration = LocalConfiguration.current
     val maxDialogHeight = (configuration.screenHeightDp * 0.88f).coerceAtLeast(300f).dp
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    ExpressiveModalDialog(
+        onDismiss = onDismiss,
+        zIndex = 210f,
+    ) { requestDismiss ->
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = colors.surfaceContainerHigh,
             tonalElevation = 6.dp,
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)
@@ -126,7 +129,16 @@ fun TutorialDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    val closeInteraction = remember { MutableInteractionSource() }
+                    TextButton(
+                        onClick = {
+                            haptics?.selectionTick()
+                            requestDismiss()
+                        },
+                        interactionSource = closeInteraction,
+                        shape = CircleShape,
+                        modifier = Modifier.expressivePress(closeInteraction, pressedScale = 0.93f),
+                    ) {
                         Text(
                             text = appString(R.string.close),
                             fontWeight = FontWeight.Bold,
@@ -146,7 +158,7 @@ private fun TutorialSectionCard(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = colors.surfaceContainer,
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
         modifier = Modifier.fillMaxWidth(),

@@ -1,8 +1,13 @@
 package com.solitaire.freecell.ui.stats
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,16 +24,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -52,9 +56,13 @@ import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Difficulty
 import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
+import com.solitaire.freecell.ui.components.ExpressiveFilterChip
+import com.solitaire.freecell.ui.components.ExpressiveModalDialog
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.LevelsRoadmapDialog
+import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.XpProgressBar
+import com.solitaire.freecell.ui.components.expressivePress
 import com.solitaire.freecell.ui.components.formatMultiplier
 import com.solitaire.freecell.ui.home.difficultyName
 import com.solitaire.freecell.ui.i18n.appString
@@ -91,207 +99,270 @@ fun StatsScreen(
     onResetStats: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
     var selectedDifficulty by remember { mutableStateOf<Difficulty?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showLevelsDialog by remember { mutableStateOf(false) }
 
-    TablePatternBackground(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            contentAlignment = Alignment.TopCenter,
+    Box(modifier = Modifier.fillMaxSize()) {
+        TablePatternBackground(
+            modifier = Modifier.fillMaxSize(),
         ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 840.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding(),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                FilledTonalIconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = appString(R.string.back),
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = appString(R.string.stats),
-                    color = colors.onBackground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Surface(
-                onClick = { showLevelsDialog = true },
-                shape = RoundedCornerShape(24.dp),
-                color = colors.surfaceContainerLow,
-                tonalElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                 ) {
-                    LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        XpProgressBar(progress = levelProgress)
-                        Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val backInteraction = remember { MutableInteractionSource() }
+                        FilledTonalIconButton(
+                            onClick = {
+                                haptics?.selectionTick()
+                                onBack()
+                            },
+                            interactionSource = backInteraction,
+                            modifier = Modifier.expressivePress(backInteraction, pressedScale = 0.90f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = appString(R.string.back),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = appString(R.string.total_xp_label, profile.totalXp),
-                            color = colors.onSurfaceVariant,
-                            fontSize = 12.sp,
+                            text = appString(R.string.stats),
+                            color = colors.onBackground,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(20.dp),
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    val progressionInteraction = remember { MutableInteractionSource() }
+                    val progressionPressed by progressionInteraction.collectIsPressedAsState()
+                    val progressionCorner by animateDpAsState(
+                        targetValue = if (progressionPressed) 28.dp else 24.dp,
+                        animationSpec = spring(dampingRatio = 0.50f, stiffness = 500f),
+                        label = "statsProgCorner",
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = selectedDifficulty == null,
-                    onClick = { selectedDifficulty = null },
-                    label = {
-                        Text(
-                            text = appString(R.string.stats_all),
-                            fontWeight = if (selectedDifficulty == null) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    },
-                )
-                Difficulty.entries.forEach { diff ->
-                    FilterChip(
-                        selected = selectedDifficulty == diff,
-                        onClick = { selectedDifficulty = diff },
-                        label = {
-                            Text(
-                                text = difficultyName(diff),
-                                fontWeight = if (selectedDifficulty == diff) FontWeight.Bold else FontWeight.Medium,
-                            )
+                    Surface(
+                        onClick = {
+                            haptics?.selectionTick()
+                            showLevelsDialog = true
                         },
-                    )
+                        interactionSource = progressionInteraction,
+                        shape = RoundedCornerShape(progressionCorner),
+                        color = colors.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressivePress(progressionInteraction, pressedScale = 0.97f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                XpProgressBar(progress = levelProgress)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = appString(R.string.total_xp_label, profile.totalXp),
+                                    color = colors.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ExpressiveFilterChip(
+                            label = appString(R.string.stats_all),
+                            selected = selectedDifficulty == null,
+                            onClick = { selectedDifficulty = null },
+                        )
+                        Difficulty.entries.forEach { diff ->
+                            ExpressiveFilterChip(
+                                label = difficultyName(diff),
+                                selected = selectedDifficulty == diff,
+                                onClick = { selectedDifficulty = diff },
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    val diff = selectedDifficulty
+                    if (diff == null) {
+                        val bestTime = Difficulty.entries
+                            .mapNotNull { profile.statsFor(it).bestTimeSeconds }
+                            .minOrNull()
+                        val fewestMoves = Difficulty.entries
+                            .mapNotNull { profile.statsFor(it).fewestMoves }
+                            .minOrNull()
+                        val highestScore = Difficulty.entries
+                            .maxOf { profile.statsFor(it).highestScore }
+                        val multiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
+
+                        StatsGrid(
+                            gamesPlayed = profile.totalGamesPlayed,
+                            gamesWon = profile.totalGamesWon,
+                            winRate = profile.overallWinRatePercent,
+                            currentStreak = profile.globalCurrentStreak,
+                            bestStreak = profile.globalBestStreak,
+                            bestTime = bestTime,
+                            fewestMoves = fewestMoves,
+                            highestScore = highestScore,
+                            multiplierLabel = "${formatMultiplier(multiplier)} XP",
+                            averageTime = profile.overallAverageTimeSeconds,
+                            totalTime = profile.overallTotalTimeSeconds,
+                        )
+                    } else {
+                        val stats = profile.statsFor(diff)
+                        val multiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
+                        StatsGrid(
+                            gamesPlayed = stats.gamesPlayed,
+                            gamesWon = stats.gamesWon,
+                            winRate = stats.winRatePercent,
+                            currentStreak = stats.currentStreak,
+                            bestStreak = stats.bestStreak,
+                            bestTime = stats.bestTimeSeconds,
+                            fewestMoves = stats.fewestMoves,
+                            highestScore = stats.highestScore,
+                            multiplierLabel = "${formatMultiplier(multiplier)} XP",
+                            averageTime = stats.averageTimeSeconds,
+                            totalTime = null,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    val resetInteraction = remember { MutableInteractionSource() }
+                    OutlinedButton(
+                        onClick = {
+                            haptics?.selectionTick()
+                            showResetConfirm = true
+                        },
+                        interactionSource = resetInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressivePress(resetInteraction, pressedScale = 0.96f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, colors.error.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                    ) {
+                        Icon(imageVector = Icons.Rounded.DeleteOutline, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = appString(R.string.reset_stats), fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            val diff = selectedDifficulty
-            if (diff == null) {
-                val bestTime = Difficulty.entries
-                    .mapNotNull { profile.statsFor(it).bestTimeSeconds }
-                    .minOrNull()
-                val fewestMoves = Difficulty.entries
-                    .mapNotNull { profile.statsFor(it).fewestMoves }
-                    .minOrNull()
-                val highestScore = Difficulty.entries
-                    .maxOf { profile.statsFor(it).highestScore }
-                val multiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
-
-                StatsGrid(
-                    gamesPlayed = profile.totalGamesPlayed,
-                    gamesWon = profile.totalGamesWon,
-                    winRate = profile.overallWinRatePercent,
-                    currentStreak = profile.globalCurrentStreak,
-                    bestStreak = profile.globalBestStreak,
-                    bestTime = bestTime,
-                    fewestMoves = fewestMoves,
-                    highestScore = highestScore,
-                    multiplierLabel = "${formatMultiplier(multiplier)} XP",
-                    averageTime = profile.overallAverageTimeSeconds,
-                    totalTime = profile.overallTotalTimeSeconds,
-                )
-            } else {
-                val stats = profile.statsFor(diff)
-                val multiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
-                StatsGrid(
-                    gamesPlayed = stats.gamesPlayed,
-                    gamesWon = stats.gamesWon,
-                    winRate = stats.winRatePercent,
-                    currentStreak = stats.currentStreak,
-                    bestStreak = stats.bestStreak,
-                    bestTime = stats.bestTimeSeconds,
-                    fewestMoves = stats.fewestMoves,
-                    highestScore = stats.highestScore,
-                    multiplierLabel = "${formatMultiplier(multiplier)} XP",
-                    averageTime = stats.averageTimeSeconds,
-                    totalTime = null,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            OutlinedButton(
-                onClick = { showResetConfirm = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.65f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-            ) {
-                Icon(imageVector = Icons.Rounded.DeleteOutline, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = appString(R.string.reset_stats), fontWeight = FontWeight.SemiBold)
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
-        }
-    }
 
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text(appString(R.string.reset_stats_confirm_title), fontWeight = FontWeight.Bold) },
-            text = { Text(appString(R.string.reset_stats_confirm_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showResetConfirm = false
-                        onResetStats()
-                    },
+        if (showResetConfirm) {
+            ExpressiveModalDialog(
+                onDismiss = { showResetConfirm = false },
+                zIndex = 200f,
+            ) { requestDismiss ->
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = colors.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .widthIn(max = 420.dp),
                 ) {
-                    Text(
-                        text = appString(R.string.confirm),
-                        color = colors.error,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Column(modifier = Modifier.padding(22.dp)) {
+                        Text(
+                            text = appString(R.string.reset_stats_confirm_title),
+                            color = colors.onSurface,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = appString(R.string.reset_stats_confirm_message),
+                            color = colors.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        ) {
+                            val cancelInteraction = remember { MutableInteractionSource() }
+                            TextButton(
+                                onClick = {
+                                    haptics?.selectionTick()
+                                    requestDismiss()
+                                },
+                                interactionSource = cancelInteraction,
+                                shape = CircleShape,
+                                modifier = Modifier.expressivePress(cancelInteraction, pressedScale = 0.93f),
+                            ) {
+                                Text(text = appString(R.string.cancel))
+                            }
+                            val confirmInteraction = remember { MutableInteractionSource() }
+                            TextButton(
+                                onClick = {
+                                    haptics?.actionClick()
+                                    showResetConfirm = false
+                                    onResetStats()
+                                },
+                                interactionSource = confirmInteraction,
+                                shape = CircleShape,
+                                modifier = Modifier.expressivePress(confirmInteraction, pressedScale = 0.93f),
+                            ) {
+                                Text(
+                                    text = appString(R.string.confirm),
+                                    color = colors.error,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) {
-                    Text(text = appString(R.string.cancel))
-                }
-            },
-        )
-    }
+            }
+        }
 
-    if (showLevelsDialog) {
-        LevelsRoadmapDialog(
-            levelProgress = levelProgress,
-            onDismiss = { showLevelsDialog = false },
-        )
+        if (showLevelsDialog) {
+            LevelsRoadmapDialog(
+                levelProgress = levelProgress,
+                onDismiss = { showLevelsDialog = false },
+            )
+        }
     }
 }
 
@@ -309,7 +380,12 @@ private fun StatsGrid(
     averageTime: Long?,
     totalTime: Long?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier.animateContentSize(
+            animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -383,8 +459,9 @@ private fun StatTile(
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.4f)),
         tonalElevation = 1.dp,
     ) {
         Column(

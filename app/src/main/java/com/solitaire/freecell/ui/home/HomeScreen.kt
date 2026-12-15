@@ -1,7 +1,12 @@
 package com.solitaire.freecell.ui.home
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -69,8 +75,10 @@ import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.LevelsRoadmapDialog
+import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
+import com.solitaire.freecell.ui.components.expressivePress
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import com.solitaire.freecell.ui.theme.TablePatternBackground
@@ -112,14 +120,16 @@ fun HomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
+    val haptics = LocalSolitaireHaptics.current
     val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
     val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
     var homeRootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var showLevelsDialog by remember { mutableStateOf(false) }
 
-    TablePatternBackground(
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        TablePatternBackground(
+            modifier = Modifier.fillMaxSize(),
+        ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -218,12 +228,26 @@ fun HomeScreen(
                     }
 
                     // Player Progression Card (tap to view all Levels & Ranks)
+                    val progressionInteraction = remember { MutableInteractionSource() }
+                    val progressionPressed by progressionInteraction.collectIsPressedAsState()
+                    val progressionCorner by animateDpAsState(
+                        targetValue = if (progressionPressed) 28.dp else 24.dp,
+                        animationSpec = spring(dampingRatio = 0.50f, stiffness = 500f),
+                        label = "progressionCorner",
+                    )
                     Surface(
-                        onClick = { showLevelsDialog = true },
-                        shape = RoundedCornerShape(24.dp),
+                        onClick = {
+                            haptics?.selectionTick()
+                            showLevelsDialog = true
+                        },
+                        interactionSource = progressionInteraction,
+                        shape = RoundedCornerShape(progressionCorner),
                         color = colors.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
                         tonalElevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressivePress(progressionInteraction, pressedScale = 0.97f),
                     ) {
                         Row(
                             modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
@@ -305,11 +329,17 @@ fun HomeScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
+                                    val continueInteraction = remember { MutableInteractionSource() }
                                     Button(
-                                        onClick = onContinueGame,
+                                        onClick = {
+                                            haptics?.actionClick()
+                                            onContinueGame()
+                                        },
+                                        interactionSource = continueInteraction,
                                         enabled = !isGeneratingDeal,
                                         shape = CircleShape,
                                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                                        modifier = Modifier.expressivePress(continueInteraction, pressedScale = 0.92f),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.PlayArrow,
@@ -352,7 +382,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(diff) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(diff)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -372,7 +405,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.EASY) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.EASY)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -382,7 +418,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.MEDIUM) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.MEDIUM)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -399,7 +438,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.HARD) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.HARD)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -409,7 +451,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.EXPERT) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.EXPERT)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -432,11 +477,12 @@ fun HomeScreen(
         }
     }
 
-    if (showLevelsDialog) {
-        LevelsRoadmapDialog(
-            levelProgress = levelProgress,
-            onDismiss = { showLevelsDialog = false },
-        )
+        if (showLevelsDialog) {
+            LevelsRoadmapDialog(
+                levelProgress = levelProgress,
+                onDismiss = { showLevelsDialog = false },
+            )
+        }
     }
 }
 
@@ -447,19 +493,27 @@ private fun HomeUtilityButtons(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
+    val statsInteraction = remember { MutableInteractionSource() }
+    val settingsInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FilledTonalButton(
-            onClick = onOpenStats,
+            onClick = {
+                haptics?.selectionTick()
+                onOpenStats()
+            },
+            interactionSource = statsInteraction,
             shape = CircleShape,
             contentPadding = PaddingValues(start = 14.dp, end = 16.dp),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = colors.surfaceContainerHigh.copy(alpha = 0.90f),
                 contentColor = colors.onSurface,
             ),
+            modifier = Modifier.expressivePress(statsInteraction, pressedScale = 0.92f),
         ) {
             Icon(
                 imageVector = Icons.Rounded.BarChart,
@@ -474,11 +528,16 @@ private fun HomeUtilityButtons(
             )
         }
         FilledTonalIconButton(
-            onClick = onOpenSettings,
+            onClick = {
+                haptics?.selectionTick()
+                onOpenSettings()
+            },
+            interactionSource = settingsInteraction,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = colors.surfaceContainerHigh.copy(alpha = 0.90f),
                 contentColor = colors.onSurface,
             ),
+            modifier = Modifier.expressivePress(settingsInteraction, pressedScale = 0.90f),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Settings,
@@ -499,6 +558,18 @@ private fun DifficultyCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed) 28.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = 500f),
+        label = "diffCardCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 520f),
+        label = "diffCardScale",
+    )
     val accent = difficulty.accentColor()
     val stats = profile.statsFor(difficulty)
     val potentialXp = XpCalculator.calculateXpEarned(difficulty, profile.globalCurrentStreak + 1)
@@ -521,9 +592,13 @@ private fun DifficultyCard(
 
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         enabled = enabled,
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        },
+        shape = RoundedCornerShape(cornerRadius),
         color = cardBgBottom,
         border = BorderStroke(1.5.dp, borderColor),
     ) {

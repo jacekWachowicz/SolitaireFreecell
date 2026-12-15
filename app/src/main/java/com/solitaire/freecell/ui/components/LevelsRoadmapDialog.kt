@@ -1,7 +1,13 @@
 package com.solitaire.freecell.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.LevelProgress
@@ -61,20 +64,22 @@ fun LevelsRoadmapDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    ExpressiveModalDialog(
+        onDismiss = onDismiss,
+        zIndex = 200f,
+    ) { requestDismiss ->
         if (isLandscape) {
             val dialogHeight = (configuration.screenHeightDp * 0.88f).coerceIn(250f, 410f).dp
             Surface(
                 shape = RoundedCornerShape(28.dp),
                 color = colors.surfaceContainerHigh,
                 tonalElevation = 6.dp,
+                shadowElevation = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .widthIn(max = 760.dp)
@@ -130,25 +135,15 @@ fun LevelsRoadmapDialog(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
+                                ExpressiveFilterChip(
+                                    label = appString(R.string.tab_ranks),
                                     selected = selectedTab == 0,
                                     onClick = { selectedTab = 0 },
-                                    label = {
-                                        Text(
-                                            text = appString(R.string.tab_ranks),
-                                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                        )
-                                    },
                                 )
-                                FilterChip(
+                                ExpressiveFilterChip(
+                                    label = appString(R.string.tab_levels),
                                     selected = selectedTab == 1,
                                     onClick = { selectedTab = 1 },
-                                    label = {
-                                        Text(
-                                            text = appString(R.string.tab_levels),
-                                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                        )
-                                    },
                                 )
                             }
                         }
@@ -157,7 +152,16 @@ fun LevelsRoadmapDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Start,
                         ) {
-                            TextButton(onClick = onDismiss) {
+                            val closeInteraction = remember { MutableInteractionSource() }
+                            TextButton(
+                                onClick = {
+                                    haptics?.selectionTick()
+                                    requestDismiss()
+                                },
+                                interactionSource = closeInteraction,
+                                shape = CircleShape,
+                                modifier = Modifier.expressivePress(closeInteraction, pressedScale = 0.93f),
+                            ) {
                                 Text(
                                     text = appString(R.string.close),
                                     fontWeight = FontWeight.SemiBold,
@@ -166,12 +170,17 @@ fun LevelsRoadmapDialog(
                         }
                     }
 
-                    Box(
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = {
+                            fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                        },
+                        label = "levelsLandscapeTab",
                         modifier = Modifier
                             .weight(0.56f)
                             .fillMaxHeight(),
-                    ) {
-                        if (selectedTab == 0) {
+                    ) { tab ->
+                        if (tab == 0) {
                             RanksTabContent(
                                 levelProgress = levelProgress,
                                 modifier = Modifier.fillMaxSize(),
@@ -191,6 +200,7 @@ fun LevelsRoadmapDialog(
                 shape = RoundedCornerShape(28.dp),
                 color = colors.surfaceContainerHigh,
                 tonalElevation = 6.dp,
+                shadowElevation = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .widthIn(max = 460.dp)
@@ -237,37 +247,32 @@ fun LevelsRoadmapDialog(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        ExpressiveFilterChip(
+                            label = appString(R.string.tab_ranks),
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
-                            label = {
-                                Text(
-                                    text = appString(R.string.tab_ranks),
-                                    fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                )
-                            },
                         )
-                        FilterChip(
+                        ExpressiveFilterChip(
+                            label = appString(R.string.tab_levels),
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
-                            label = {
-                                Text(
-                                    text = appString(R.string.tab_levels),
-                                    fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                )
-                            },
                         )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Box(
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = {
+                            fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                        },
+                        label = "levelsPortraitTab",
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f, fill = false)
                             .heightIn(min = 200.dp, max = 330.dp),
-                    ) {
-                        if (selectedTab == 0) {
+                    ) { tab ->
+                        if (tab == 0) {
                             RanksTabContent(
                                 levelProgress = levelProgress,
                                 modifier = Modifier.fillMaxSize(),
@@ -286,7 +291,16 @@ fun LevelsRoadmapDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onDismiss) {
+                        val closeInteraction = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = {
+                                haptics?.selectionTick()
+                                requestDismiss()
+                            },
+                            interactionSource = closeInteraction,
+                            shape = CircleShape,
+                            modifier = Modifier.expressivePress(closeInteraction, pressedScale = 0.93f),
+                        ) {
                             Text(
                                 text = appString(R.string.close),
                                 fontWeight = FontWeight.SemiBold,

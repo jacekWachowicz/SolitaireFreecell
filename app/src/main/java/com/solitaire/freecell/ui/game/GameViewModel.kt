@@ -43,6 +43,12 @@ data class SelectedCards(
     val cards: List<Card>,
 )
 
+enum class MoveHapticEffect {
+    NONE,
+    DOUBLE_TAP_MOVE,
+    AUTO_MOVE,
+}
+
 data class MoveAnimationEvent(
     val id: Long,
     val from: CardLocation,
@@ -56,6 +62,7 @@ data class MoveAnimationEvent(
 data class MoveAnimationBatch(
     val id: Long,
     val events: List<MoveAnimationEvent>,
+    val hapticEffect: MoveHapticEffect = MoveHapticEffect.NONE,
 )
 
 data class MainUiState(
@@ -323,6 +330,12 @@ class GameViewModel(
         }
     }
 
+    fun updateHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(hapticsEnabled = enabled) }
+        }
+    }
+
     fun resetStats() {
         viewModelScope.launch {
             storage.resetStats()
@@ -583,7 +596,13 @@ class GameViewModel(
                 if (current.settings.doubleTapSmartMove) {
                     val smartTarget = FreeCellRules.findSmartMoveTarget(game, selected.from, selected.cardIndex)
                     if (smartTarget != null) {
-                        commitPlayerMove(selected.from, selected.cardIndex, smartTarget, emitAnimation = true)
+                        commitPlayerMove(
+                            from = selected.from,
+                            cardIndex = selected.cardIndex,
+                            to = smartTarget,
+                            emitAnimation = true,
+                            hapticEffect = MoveHapticEffect.DOUBLE_TAP_MOVE,
+                        )
                         return
                     }
                 }
@@ -661,6 +680,7 @@ class GameViewModel(
         cardIndex: Int?,
         to: CardLocation,
         emitAnimation: Boolean,
+        hapticEffect: MoveHapticEffect = MoveHapticEffect.NONE,
     ) {
         val current = _uiState.value
         val prevGame = current.gameState ?: return
@@ -694,6 +714,7 @@ class GameViewModel(
                         isFastCascade = false,
                     ),
                 ),
+                hapticEffect = hapticEffect,
             )
         } else {
             null
@@ -760,6 +781,7 @@ class GameViewModel(
                             isFastCascade = false,
                         ),
                     ),
+                    hapticEffect = MoveHapticEffect.AUTO_MOVE,
                 )
 
                 _uiState.update {
@@ -825,6 +847,7 @@ class GameViewModel(
                             isFastCascade = true,
                         ),
                     ),
+                    hapticEffect = MoveHapticEffect.AUTO_MOVE,
                 )
                 _uiState.update {
                     it.copy(

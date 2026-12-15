@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.Rank
 import com.solitaire.freecell.domain.model.Suit
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
+import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.MiniPlayingCardView
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.CoroutineScope
@@ -221,6 +223,7 @@ fun HeroCardOrbitPill(
     val colors = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
     val density = LocalDensity.current
+    val latestHaptics by rememberUpdatedState(LocalSolitaireHaptics.current)
     var pillCenterInRoot by remember { mutableStateOf(Offset.Zero) }
 
     BoxWithConstraints(
@@ -292,6 +295,7 @@ fun HeroCardOrbitPill(
                         }
 
                         if (bestIndex >= 0) {
+                            latestHaptics?.orbitCardTap()
                             val startPosInHome =
                                 (pillCenterInRoot + Offset(bestPoint.first, bestPoint.second)) -
                                     homeRootOriginProvider()

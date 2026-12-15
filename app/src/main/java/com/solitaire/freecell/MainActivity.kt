@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solitaire.freecell.ui.components.ProvideSolitaireHaptics
 import com.solitaire.freecell.ui.components.SettingsDialog
 import com.solitaire.freecell.ui.components.TutorialDialog
 import com.solitaire.freecell.ui.components.rememberIsPowerSaveMode
@@ -249,11 +250,15 @@ class MainActivity : ComponentActivity() {
                         isAnimating = isHomeVisible && !isPowerSave && uiState.settings.homeAnimationsEnabled,
                     )
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(palette.tableCenter),
+                    ProvideSolitaireHaptics(
+                        hapticsEnabled = uiState.settings.hapticsEnabled,
+                        isPowerSave = isPowerSave,
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(palette.tableCenter),
+                        ) {
                         if (showPredictiveOverlay) {
                             Box(
                                 modifier = Modifier
@@ -432,6 +437,7 @@ class MainActivity : ComponentActivity() {
                             onAutoSafeMoveChanged = viewModel::updateAutoSafeMove,
                             onDoubleTapSmartMoveChanged = viewModel::updateDoubleTapSmartMove,
                             onShowTimerAndScoreChanged = viewModel::updateShowTimerAndScore,
+                            onHapticsChanged = viewModel::updateHapticsEnabled,
                             onOpenTutorial = viewModel::openTutorial,
                             onDismiss = viewModel::closeSettings,
                         )
@@ -439,6 +445,7 @@ class MainActivity : ComponentActivity() {
 
                     if (uiState.showTutorialDialog) {
                         TutorialDialog(onDismiss = viewModel::closeTutorial)
+                    }
                     }
                 }
             }
