@@ -79,6 +79,7 @@ import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.expressivePress
+import com.solitaire.freecell.ui.components.rankPillFrame
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import com.solitaire.freecell.ui.theme.TablePatternBackground
@@ -241,11 +242,14 @@ fun HomeScreen(
                         interactionSource = progressionInteraction,
                         shape = RoundedCornerShape(progressionCorner),
                         color = colors.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
                         tonalElevation = 1.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .expressivePress(progressionInteraction, pressedScale = 0.97f),
+                            .expressivePress(progressionInteraction, pressedScale = 0.97f)
+                            .rankPillFrame(
+                                tier = levelProgress.tier,
+                                cornerRadius = progressionCorner,
+                            ),
                     ) {
                         Row(
                             modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),

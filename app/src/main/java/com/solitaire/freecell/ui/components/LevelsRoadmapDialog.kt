@@ -106,10 +106,15 @@ fun LevelsRoadmapDialog(
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = colors.surfaceContainer,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .rankPillFrame(
+                                        tier = levelProgress.tier,
+                                        cornerRadius = 16.dp,
+                                    ),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
@@ -218,10 +223,15 @@ fun LevelsRoadmapDialog(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = colors.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .rankPillFrame(
+                                tier = levelProgress.tier,
+                                cornerRadius = 18.dp,
+                            ),
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
@@ -336,22 +346,23 @@ private fun RanksTabContent(
                 isUnlocked -> colors.surfaceContainer
                 else -> colors.surfaceContainerLow
             }
-            val border = if (isCurrent) {
-                BorderStroke(1.5.dp, colors.primary)
-            } else {
-                BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
-            }
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = cardColor,
-                border = border,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rankPillFrame(
+                        tier = tier,
+                        cornerRadius = 16.dp,
+                        unlocked = isUnlocked,
+                        emphasized = isCurrent,
+                    ),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

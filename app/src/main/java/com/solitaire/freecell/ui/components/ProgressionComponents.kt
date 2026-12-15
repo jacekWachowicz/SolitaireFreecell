@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -47,8 +49,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solitaire.freecell.R
@@ -557,6 +561,391 @@ internal fun DrawScope.drawRankTierFrame(
 }
 
 @Composable
+fun Modifier.rankPillFrame(
+    tier: PlayerTier,
+    cornerRadius: Dp = 24.dp,
+    unlocked: Boolean = true,
+    emphasized: Boolean = false,
+): Modifier {
+    val isPowerSave = rememberIsPowerSaveMode()
+    val shimmerAngle = rememberLegendShimmerAngle(
+        active = tier == PlayerTier.LEGEND && unlocked && !isPowerSave,
+    )
+    val alphaScale = if (unlocked) 1f else 0.40f
+    val extraStrokeScale = if (emphasized) 1.15f else 1f
+
+    return this
+        .drawBehind {
+            drawRankPillAura(
+                tier = tier,
+                cornerPx = cornerRadius.toPx().coerceAtMost(size.minDimension * 0.5f),
+                alphaScale = alphaScale,
+            )
+        }
+        .drawWithContent {
+            drawContent()
+            drawRankPillBorder(
+                tier = tier,
+                cornerPx = cornerRadius.toPx().coerceAtMost(size.minDimension * 0.5f),
+                shimmerAngleDeg = shimmerAngle,
+                alphaScale = alphaScale,
+                strokeScale = extraStrokeScale,
+            )
+        }
+}
+
+private fun DrawScope.drawRankPillAura(
+    tier: PlayerTier,
+    cornerPx: Float,
+    alphaScale: Float,
+) {
+    val auraColor = when (tier) {
+        PlayerTier.BRONZE -> return
+        PlayerTier.SILVER -> Color(0xFF9AA5B4).copy(alpha = 0.08f * alphaScale)
+        PlayerTier.GOLD -> Color(0xFFFFCA28).copy(alpha = 0.14f * alphaScale)
+        PlayerTier.PLATINUM -> Color(0xFF2EA3D0).copy(alpha = 0.16f * alphaScale)
+        PlayerTier.DIAMOND -> Color(0xFF8C62E6).copy(alpha = 0.20f * alphaScale)
+        PlayerTier.LEGEND -> Color(0xFF17A572).copy(alpha = 0.22f * alphaScale)
+    }
+    val expandPx = when (tier) {
+        PlayerTier.LEGEND, PlayerTier.DIAMOND -> 3.5.dp.toPx()
+        else -> 2.5.dp.toPx()
+    }
+    drawRoundRect(
+        color = auraColor,
+        topLeft = Offset(-expandPx, -expandPx),
+        size = Size(size.width + expandPx * 2f, size.height + expandPx * 2f),
+        cornerRadius = CornerRadius(cornerPx + expandPx),
+        style = Stroke(width = expandPx * 2f),
+    )
+}
+
+private fun DrawScope.drawRankPillBorder(
+    tier: PlayerTier,
+    cornerPx: Float,
+    shimmerAngleDeg: Float,
+    alphaScale: Float,
+    strokeScale: Float,
+) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    val outerStrokePx = when (tier) {
+        PlayerTier.BRONZE -> 1.8.dp.toPx()
+        PlayerTier.SILVER -> 2.1.dp.toPx()
+        PlayerTier.GOLD -> 2.3.dp.toPx()
+        PlayerTier.PLATINUM -> 2.5.dp.toPx()
+        PlayerTier.DIAMOND -> 2.7.dp.toPx()
+        PlayerTier.LEGEND -> 2.9.dp.toPx()
+    } * strokeScale
+    val half = outerStrokePx * 0.5f
+
+    val outerBrush = when (tier) {
+        PlayerTier.BRONZE -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFE7A96D).copy(alpha = alphaScale),
+                Color(0xFFCD7F32).copy(alpha = alphaScale),
+                Color(0xFF8A4814).copy(alpha = alphaScale),
+                Color(0xFFD68D45).copy(alpha = alphaScale),
+            ),
+            start = Offset.Zero,
+            end = Offset(w, h),
+        )
+        PlayerTier.SILVER -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFF3F6FA).copy(alpha = alphaScale),
+                Color(0xFF9AA5B4).copy(alpha = alphaScale),
+                Color(0xFF5D6878).copy(alpha = alphaScale),
+                Color(0xFFE0E7F0).copy(alpha = alphaScale),
+            ),
+            start = Offset.Zero,
+            end = Offset(w, h),
+        )
+        PlayerTier.GOLD -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFFFF2A6).copy(alpha = alphaScale),
+                Color(0xFFE5A91A).copy(alpha = alphaScale),
+                Color(0xFF9B6800).copy(alpha = alphaScale),
+                Color(0xFFFFDC68).copy(alpha = alphaScale),
+            ),
+            start = Offset.Zero,
+            end = Offset(w, h),
+        )
+        PlayerTier.PLATINUM -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFEAFAFF).copy(alpha = alphaScale),
+                Color(0xFF4CC0EC).copy(alpha = alphaScale),
+                Color(0xFF1A729C).copy(alpha = alphaScale),
+                Color(0xFFC9F3FF).copy(alpha = alphaScale),
+            ),
+            start = Offset.Zero,
+            end = Offset(w, h),
+        )
+        PlayerTier.DIAMOND -> Brush.sweepGradient(
+            colors = listOf(
+                Color(0xFFE8D2FF).copy(alpha = alphaScale),
+                Color(0xFF47D7FF).copy(alpha = alphaScale),
+                Color(0xFF8C62E6).copy(alpha = alphaScale),
+                Color(0xFFF3B3FF).copy(alpha = alphaScale),
+                Color(0xFF47D7FF).copy(alpha = alphaScale),
+                Color(0xFFE8D2FF).copy(alpha = alphaScale),
+            ),
+            center = Offset(w * 0.5f, h * 0.5f),
+        )
+        PlayerTier.LEGEND -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFFFF2A6).copy(alpha = alphaScale),
+                Color(0xFFFFC107).copy(alpha = alphaScale),
+                Color(0xFF19B57D).copy(alpha = alphaScale),
+                Color(0xFFFFE066).copy(alpha = alphaScale),
+                Color(0xFF19B57D).copy(alpha = alphaScale),
+            ),
+            start = Offset.Zero,
+            end = Offset(w, h),
+        )
+    }
+
+    // Outer frame stroke aligned flush with Surface bounds
+    drawRoundRect(
+        brush = outerBrush,
+        topLeft = Offset(half, half),
+        size = Size((w - outerStrokePx).coerceAtLeast(0f), (h - outerStrokePx).coerceAtLeast(0f)),
+        cornerRadius = CornerRadius((cornerPx - half).coerceAtLeast(0f)),
+        style = Stroke(width = outerStrokePx),
+    )
+
+    // Tier-specific inner trim & edge accents
+    when (tier) {
+        PlayerTier.BRONZE -> {
+            val inset = outerStrokePx + 1.1.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFFFFD6A8).copy(alpha = 0.34f * alphaScale),
+                topLeft = Offset(inset, inset),
+                size = Size((w - inset * 2f).coerceAtLeast(0f), (h - inset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - inset).coerceAtLeast(0f)),
+                style = Stroke(width = 0.7.dp.toPx()),
+            )
+        }
+
+        PlayerTier.SILVER -> {
+            val grooveInset = outerStrokePx + 0.7.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFF3E4754).copy(alpha = 0.38f * alphaScale),
+                topLeft = Offset(grooveInset, grooveInset),
+                size = Size((w - grooveInset * 2f).coerceAtLeast(0f), (h - grooveInset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - grooveInset).coerceAtLeast(0f)),
+                style = Stroke(width = 0.8.dp.toPx()),
+            )
+            val innerInset = grooveInset + 1.1.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFFEAF1F8).copy(alpha = 0.65f * alphaScale),
+                topLeft = Offset(innerInset, innerInset),
+                size = Size((w - innerInset * 2f).coerceAtLeast(0f), (h - innerInset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - innerInset).coerceAtLeast(0f)),
+                style = Stroke(width = 0.85.dp.toPx()),
+            )
+        }
+
+        PlayerTier.GOLD -> {
+            val innerInset = outerStrokePx + 1.5.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFFFFF4B8).copy(alpha = 0.65f * alphaScale),
+                topLeft = Offset(innerInset, innerInset),
+                size = Size((w - innerInset * 2f).coerceAtLeast(0f), (h - innerInset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - innerInset).coerceAtLeast(0f)),
+                style = Stroke(width = 0.9.dp.toPx()),
+            )
+            // 4 embossed gold corner beads + top center diamond glint
+            val r = (cornerPx - half).coerceAtLeast(0f)
+            val d = r * 0.7071f
+            val corners = listOf(
+                Offset(cornerPx - d, cornerPx - d),
+                Offset(w - cornerPx + d, cornerPx - d),
+                Offset(cornerPx - d, h - cornerPx + d),
+                Offset(w - cornerPx + d, h - cornerPx + d),
+            )
+            val beadR = 2.0.dp.toPx()
+            corners.forEach { pos ->
+                drawCircle(color = Color(0xFF8C5A00).copy(alpha = 0.65f * alphaScale), radius = beadR * 1.25f, center = pos)
+                drawCircle(color = Color(0xFFFFEAA0).copy(alpha = alphaScale), radius = beadR * 0.85f, center = pos)
+            }
+            drawDiamondMarker(
+                center = Offset(w * 0.5f, half),
+                rx = 3.2.dp.toPx(),
+                ry = 2.8.dp.toPx(),
+                fillColor = Color(0xFFFFF8D6).copy(alpha = alphaScale),
+                strokeColor = Color(0xFFB37700).copy(alpha = alphaScale),
+                strokeWidthPx = 0.9.dp.toPx(),
+            )
+        }
+
+        PlayerTier.PLATINUM -> {
+            val innerInset = outerStrokePx + 1.5.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFFE0F8FF).copy(alpha = 0.72f * alphaScale),
+                topLeft = Offset(innerInset, innerInset),
+                size = Size((w - innerInset * 2f).coerceAtLeast(0f), (h - innerInset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - innerInset).coerceAtLeast(0f)),
+                style = Stroke(width = 0.9.dp.toPx()),
+            )
+            // 4 cardinal platinum facets along the edges
+            val edges = listOf(
+                Offset(w * 0.5f, half),
+                Offset(w * 0.5f, h - half),
+                Offset(half, h * 0.5f),
+                Offset(w - half, h * 0.5f),
+            )
+            edges.forEach { pos ->
+                drawDiamondMarker(
+                    center = pos,
+                    rx = 3.2.dp.toPx(),
+                    ry = 3.2.dp.toPx(),
+                    fillColor = Color(0xFFD6F7FF).copy(alpha = alphaScale),
+                    strokeColor = Color(0xFF1A769E).copy(alpha = alphaScale),
+                    strokeWidthPx = 1.0.dp.toPx(),
+                )
+            }
+        }
+
+        PlayerTier.DIAMOND -> {
+            val innerInset = outerStrokePx + 1.6.dp.toPx()
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.82f * alphaScale),
+                        Color(0xFF7BDFFF).copy(alpha = 0.75f * alphaScale),
+                        Color(0xFFB799FF).copy(alpha = 0.75f * alphaScale),
+                    ),
+                ),
+                topLeft = Offset(innerInset, innerInset),
+                size = Size((w - innerInset * 2f).coerceAtLeast(0f), (h - innerInset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - innerInset).coerceAtLeast(0f)),
+                style = Stroke(width = 0.95.dp.toPx()),
+            )
+            // Cut-diamond gems on top, bottom, left, right edges + corner sparkles
+            val cardinals = listOf(
+                Offset(w * 0.5f, half),
+                Offset(w * 0.5f, h - half),
+                Offset(half, h * 0.5f),
+                Offset(w - half, h * 0.5f),
+            )
+            cardinals.forEach { pos ->
+                drawDiamondMarker(
+                    center = pos,
+                    rx = 3.8.dp.toPx(),
+                    ry = 3.8.dp.toPx(),
+                    fillColor = Color(0xFFBDF4FF).copy(alpha = alphaScale),
+                    strokeColor = Color(0xFF5D34BD).copy(alpha = alphaScale),
+                    strokeWidthPx = 1.0.dp.toPx(),
+                )
+                drawDiamondMarker(
+                    center = pos,
+                    rx = 1.6.dp.toPx(),
+                    ry = 1.6.dp.toPx(),
+                    fillColor = Color.White.copy(alpha = 0.95f * alphaScale),
+                )
+            }
+            val r = (cornerPx - half).coerceAtLeast(0f)
+            val d = r * 0.7071f
+            listOf(
+                Offset(cornerPx - d, cornerPx - d),
+                Offset(w - cornerPx + d, cornerPx - d),
+                Offset(cornerPx - d, h - cornerPx + d),
+                Offset(w - cornerPx + d, h - cornerPx + d),
+            ).forEach { pos ->
+                drawDiamondMarker(
+                    center = pos,
+                    rx = 2.3.dp.toPx(),
+                    ry = 2.3.dp.toPx(),
+                    fillColor = Color(0xFFE5CCFF).copy(alpha = alphaScale),
+                    strokeColor = Color(0xFF5D34BD).copy(alpha = 0.8f * alphaScale),
+                    strokeWidthPx = 0.8.dp.toPx(),
+                )
+            }
+        }
+
+        PlayerTier.LEGEND -> {
+            // Animated moving highlight sweep over the frame
+            val thetaRad = (shimmerAngleDeg * PI / 180.0).toFloat()
+            val glintCenter = Offset(
+                x = w * 0.5f + w * 0.46f * cos(thetaRad),
+                y = h * 0.5f + h * 0.46f * sin(thetaRad),
+            )
+            drawRoundRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFFBE0).copy(alpha = 0.92f * alphaScale),
+                        Color(0xFFFFE066).copy(alpha = 0.45f * alphaScale),
+                        Color.Transparent,
+                    ),
+                    center = glintCenter,
+                    radius = w * 0.34f,
+                ),
+                topLeft = Offset(half, half),
+                size = Size((w - outerStrokePx).coerceAtLeast(0f), (h - outerStrokePx).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - half).coerceAtLeast(0f)),
+                style = Stroke(width = outerStrokePx),
+            )
+            val innerInset = outerStrokePx + 1.6.dp.toPx()
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFFFFE57F).copy(alpha = 0.85f * alphaScale),
+                        Color(0xFF28E09E).copy(alpha = 0.78f * alphaScale),
+                        Color(0xFFFFD54F).copy(alpha = 0.85f * alphaScale),
+                    ),
+                ),
+                topLeft = Offset(innerInset, innerInset),
+                size = Size((w - innerInset * 2f).coerceAtLeast(0f), (h - innerInset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((cornerPx - innerInset).coerceAtLeast(0f)),
+                style = Stroke(width = 1.0.dp.toPx()),
+            )
+            // Miniature 3-point royal crown crest centered on top edge
+            val crownY = half
+            val crownW = 12.dp.toPx()
+            val crownH = 5.5.dp.toPx()
+            val crownPath = Path().apply {
+                moveTo(w * 0.5f - crownW * 0.5f, crownY + crownH * 0.30f)
+                lineTo(w * 0.5f - crownW * 0.58f, crownY - crownH * 0.50f)
+                lineTo(w * 0.5f - crownW * 0.22f, crownY - crownH * 0.05f)
+                lineTo(w * 0.5f, crownY - crownH * 0.78f)
+                lineTo(w * 0.5f + crownW * 0.22f, crownY - crownH * 0.05f)
+                lineTo(w * 0.5f + crownW * 0.58f, crownY - crownH * 0.50f)
+                lineTo(w * 0.5f + crownW * 0.5f, crownY + crownH * 0.30f)
+                close()
+            }
+            drawPath(path = crownPath, color = Color(0xFFFFE066).copy(alpha = alphaScale))
+            drawPath(
+                path = crownPath,
+                color = Color(0xFF996500).copy(alpha = alphaScale),
+                style = Stroke(width = 0.9.dp.toPx(), join = StrokeJoin.Round),
+            )
+            drawCircle(
+                color = Color(0xFF17D491).copy(alpha = alphaScale),
+                radius = 1.5.dp.toPx(),
+                center = Offset(w * 0.5f, crownY + crownH * 0.04f),
+            )
+            // Emerald-gold cut gems on left, right, bottom edges
+            listOf(
+                Offset(w * 0.5f, h - half),
+                Offset(half, h * 0.5f),
+                Offset(w - half, h * 0.5f),
+            ).forEach { pos ->
+                drawDiamondMarker(
+                    center = pos,
+                    rx = 3.4.dp.toPx(),
+                    ry = 3.4.dp.toPx(),
+                    fillColor = Color(0xFF28E09E).copy(alpha = alphaScale),
+                    strokeColor = Color(0xFFFFE57F).copy(alpha = alphaScale),
+                    strokeWidthPx = 1.0.dp.toPx(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun LevelBadge(
     level: Int,
     tier: PlayerTier,
@@ -565,11 +954,19 @@ fun LevelBadge(
 ) {
     val tierColor = tier.color()
     if (compact) {
+        val borderWidth = when (tier) {
+            PlayerTier.BRONZE -> 1.25.dp
+            PlayerTier.SILVER -> 1.4.dp
+            PlayerTier.GOLD -> 1.5.dp
+            PlayerTier.PLATINUM -> 1.65.dp
+            PlayerTier.DIAMOND -> 1.8.dp
+            PlayerTier.LEGEND -> 2.0.dp
+        }
         Surface(
             modifier = modifier,
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            border = BorderStroke(1.25.dp, tierCompactBorderBrush(tier)),
+            color = lerp(MaterialTheme.colorScheme.secondaryContainer, tierColor, 0.14f),
+            border = BorderStroke(borderWidth, tierCompactBorderBrush(tier)),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
