@@ -127,13 +127,12 @@
     <string name="settings_double_tap_move">Double-tap smart move</string>
     <string name="settings_double_tap_move_desc">Tap once to select cards, tap again on selection to move automatically</string>
     <string name="settings_show_timer_score">Show timer &amp; score</string>
-    <string name="settings_auto_complete_button">Auto-Complete button</string>
-    <string name="settings_auto_complete_button_desc">Show button to finish solved boards automatically</string>
     <string name="zen_mode">Zen Mode</string>
     <string name="zen_mode_desc">Hide timer, score, and menus while playing</string>
     <string name="exit_zen_mode">Exit Zen Mode</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_mode">Color theme</string>
+    <string name="settings_card_theme_mode">Card theme</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
@@ -145,4 +144,29 @@
     <string name="theme_midnight_ocean">Midnight Ocean</string>
     <string name="theme_warm_sand">Warm Sand</string>
     <string name="theme_amoled_minimal">AMOLED Minimal</string>
+    <string name="settings_home_animations">Home screen animations</string>
+    <string name="settings_home_animations_desc">Animate the mini cards orbiting the title</string>
+    <string name="settings_shuffle_animations">Board shuffle animation</string>
+    <string name="settings_shuffle_animations_desc">Turn off to use the calm power-save fade transition</string>
+    <string name="settings_accessibility">Accessibility</string>
+    <string name="settings_accessible_cards">Large high-legibility cards</string>
+    <string name="settings_accessible_cards_desc">Enlarge card rank, suit symbol, and card height in portrait</string>
+
+    <!-- Tutorial -->
+    <string name="tutorial_title">How to Play</string>
+    <string name="tutorial_button_desc">Learn FreeCell rules, supermoves, and controls</string>
+    <string name="tutorial_goal_title">Goal</string>
+    <string name="tutorial_goal_body">Build all four Foundation piles in the top-right by suit from Ace (A) up to King (K).</string>
+    <string name="tutorial_areas_title">Board Areas</string>
+    <string name="tutorial_areas_body">• FreeCells (top-left): 4 temporary slots holding 1 card each.\n• Foundations (top-right): build up A → K in matching suits.\n• Tableau (8 columns): stack cards down (K → A) in alternating red/black colors.</string>
+    <string name="tutorial_moves_title">Moving Cards &amp; Supermoves</string>
+    <string name="tutorial_moves_body">Drag and drop cards freely, or tap once to highlight movable cards and tap again to auto-move. Ordered sequences can be moved together using open FreeCells and empty columns: (1 + FreeCells) × 2^EmptyColumns. Any card or valid stack fits in an empty column.</string>
+    <string name="tutorial_tips_title">Helpful Notes</string>
+    <string name="tutorial_tips_body">• Undo has no penalty.\n• Hints highlight a suggested move (+2:00 time penalty).\n• Every deal in all 4 difficulties is verified solvable before you begin.</string>
+
+    <!-- About -->
+    <string name="settings_about">About</string>
+    <string name="about_version_label">Version %s</string>
+    <string name="about_description">Classic FreeCell Solitaire with verified solvable deals, adaptive Material You themes, and XP rank progression.</string>
+    <string name="about_github_button">GitHub</string>
 </resources>

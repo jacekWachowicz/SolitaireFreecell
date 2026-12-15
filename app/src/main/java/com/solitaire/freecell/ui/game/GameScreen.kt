@@ -34,9 +34,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AddCircleOutline
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -57,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -96,9 +97,11 @@ import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardLocation
 import com.solitaire.freecell.domain.model.GameState
+import com.solitaire.freecell.ui.components.CARD_ACCESSIBLE_ASPECT_RATIO
 import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
 import com.solitaire.freecell.ui.components.EmptySlotView
 import com.solitaire.freecell.ui.components.LevelBadge
+import com.solitaire.freecell.ui.components.LocalAccessibleCards
 import com.solitaire.freecell.ui.components.PlayingCardView
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.home.difficultyName
@@ -165,7 +168,6 @@ fun GameScreen(
     onClearSelection: () -> Unit,
     onUndo: () -> Unit,
     onHint: () -> Unit,
-    onAutoComplete: () -> Unit,
     onToggleZenMode: () -> Unit,
     onDealShuffleFinished: (Long) -> Unit,
     onOpenNewGameDialog: () -> Unit,
@@ -174,6 +176,7 @@ fun GameScreen(
     onNavigateHome: () -> Unit,
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTutorial: () -> Unit,
 ) {
     val game = uiState.gameState ?: return
     val colors = MaterialTheme.colorScheme
@@ -192,6 +195,7 @@ fun GameScreen(
     var lastCardWidthPx by remember { mutableStateOf(120f) }
     var lastCardHeightPx by remember { mutableStateOf(168f) }
     var lastOverlapStepPx by remember { mutableStateOf(36f) }
+    var useAccessibleCards by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
 
     var showHintPenaltyBadge by remember { mutableStateOf(false) }
@@ -395,6 +399,7 @@ fun GameScreen(
         }
     }
 
+    CompositionLocalProvider(LocalAccessibleCards provides useAccessibleCards) {
     TablePatternBackground(
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -456,6 +461,7 @@ fun GameScreen(
                                 onNavigateHome = onNavigateHome,
                                 onNavigateStats = onNavigateStats,
                                 onOpenSettings = onOpenSettings,
+                                onOpenTutorial = onOpenTutorial,
                                 onUndo = onUndo,
                                 onHint = onHint,
                                 onOpenNewGameDialog = onOpenNewGameDialog,
@@ -495,6 +501,13 @@ fun GameScreen(
                     ) {
                         val colGap = if (isLandscape) 6.dp else 4.dp
                         val centerDividerGap = if (isLandscape) 12.dp else 10.dp
+                        val accessibleActive = uiState.settings.accessibleCards && !isLandscape
+                        useAccessibleCards = accessibleActive
+                        val cardAspectRatio = if (accessibleActive) {
+                            CARD_ACCESSIBLE_ASPECT_RATIO
+                        } else {
+                            CARD_ASPECT_RATIO
+                        }
                         val widthBasedCardWidth = ((maxWidth - colGap * 6 - centerDividerGap) / 8f).coerceAtLeast(24.dp)
                         val cardWidth = when {
                             isLandscape -> {
@@ -503,11 +516,11 @@ fun GameScreen(
                             }
                             isCompactHeight -> {
                                 val maxSplitCardH = (maxHeight * 0.28f).coerceIn(50.dp, 120.dp)
-                                minOf(widthBasedCardWidth, maxSplitCardH * CARD_ASPECT_RATIO)
+                                minOf(widthBasedCardWidth, maxSplitCardH * cardAspectRatio)
                             }
                             else -> widthBasedCardWidth
                         }
-                        val cardHeight = cardWidth / CARD_ASPECT_RATIO
+                        val cardHeight = cardWidth / cardAspectRatio
                         val boardWidth = cardWidth * 8 + colGap * 6 + centerDividerGap
                         val topDividerSpace = if (isLandscape || isCompactHeight) 8.dp else 14.dp
                         val availableTableauHeight = (maxHeight - cardHeight - topDividerSpace)
@@ -857,6 +870,7 @@ fun GameScreen(
                                     BoardShuffleLayer(
                                         shuffleGenerationId = uiState.shuffleGenerationId,
                                         isGeneratingDeal = uiState.isGeneratingDeal,
+                                        shuffleAnimationsEnabled = uiState.settings.shuffleAnimationsEnabled,
                                         finalTableau = game.tableau,
                                         boardWidthPx = with(density) { boardWidth.toPx() },
                                         cardWidth = cardWidth,
@@ -867,35 +881,6 @@ fun GameScreen(
                                         onSettleFinished = onDealShuffleFinished,
                                     )
                                 }
-                            }
-                        }
-
-                        // Optional Auto-Complete Pill (OFF by default; enabled in settings)
-                        if (
-                            uiState.settings.showAutoCompleteButton &&
-                            uiState.canAutoComplete &&
-                            !uiState.isAutoCompleting &&
-                            !isShuffleActive &&
-                            !game.isWon
-                        ) {
-                            Button(
-                                onClick = onAutoComplete,
-                                shape = CircleShape,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = appString(R.string.auto_complete),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                )
                             }
                         }
 
@@ -958,6 +943,7 @@ fun GameScreen(
                                 onNavigateHome = onNavigateHome,
                                 onNavigateStats = onNavigateStats,
                                 onOpenSettings = onOpenSettings,
+                                onOpenTutorial = onOpenTutorial,
                             )
                         }
                     }
@@ -1083,6 +1069,7 @@ fun GameScreen(
         }
 
         }
+    }
     }
 
     // Dialogs
@@ -1419,6 +1406,7 @@ private fun LandscapeTopHud(
     onNavigateHome: () -> Unit,
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTutorial: () -> Unit,
     onUndo: () -> Unit,
     onHint: () -> Unit,
     onOpenNewGameDialog: () -> Unit,
@@ -1559,6 +1547,7 @@ private fun LandscapeTopHud(
                         onNavigateHome = onNavigateHome,
                         onNavigateStats = onNavigateStats,
                         onOpenSettings = onOpenSettings,
+                        onOpenTutorial = onOpenTutorial,
                     )
                 }
             }
@@ -1580,6 +1569,7 @@ private fun PortraitBottomBar(
     onNavigateHome: () -> Unit,
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTutorial: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -1635,6 +1625,7 @@ private fun PortraitBottomBar(
                     onNavigateHome = onNavigateHome,
                     onNavigateStats = onNavigateStats,
                     onOpenSettings = onOpenSettings,
+                    onOpenTutorial = onOpenTutorial,
                 )
             }
         }
@@ -1687,6 +1678,7 @@ private fun GameOverflowMenu(
     onNavigateHome: () -> Unit,
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTutorial: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     DropdownMenu(
@@ -1712,6 +1704,21 @@ private fun GameOverflowMenu(
             onClick = {
                 onDismiss()
                 onNavigateStats()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(appString(R.string.tutorial_title), fontWeight = FontWeight.Medium) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                    contentDescription = null,
+                    tint = colors.primary,
+                )
+            },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            onClick = {
+                onDismiss()
+                onOpenTutorial()
             },
         )
         DropdownMenuItem(

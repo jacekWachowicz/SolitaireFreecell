@@ -166,6 +166,7 @@ private fun computeGatherRifflePose(
 fun BoardShuffleLayer(
     shuffleGenerationId: Long,
     isGeneratingDeal: Boolean,
+    shuffleAnimationsEnabled: Boolean,
     finalTableau: List<List<Card>>,
     boardWidthPx: Float,
     cardWidth: Dp,
@@ -208,7 +209,7 @@ fun BoardShuffleLayer(
     }
 
     val isPowerSave = rememberIsPowerSaveMode()
-    val reducedMotion = remember(shuffleGenerationId) { isPowerSave }
+    val reducedMotion = remember(shuffleGenerationId) { isPowerSave || !shuffleAnimationsEnabled }
 
     if (reducedMotion) {
         val crossfade = remember(shuffleGenerationId) { Animatable(0f) }

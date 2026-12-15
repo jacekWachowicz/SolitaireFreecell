@@ -127,13 +127,12 @@
     <string name="settings_double_tap_move">Inteligentny ruch (2 dotknięcia)</string>
     <string name="settings_double_tap_move_desc">Pierwsze dotknięcie zaznacza karty, drugie przenosi w najlepsze dozwolone miejsce</string>
     <string name="settings_show_timer_score">Pokazuj czas i wynik</string>
-    <string name="settings_auto_complete_button">Przycisk Auto-dokończ</string>
-    <string name="settings_auto_complete_button_desc">Pokazuj przycisk automatycznego kończenia ułożonej planszy</string>
     <string name="zen_mode">Tryb Zen</string>
     <string name="zen_mode_desc">Ukryj czas, wynik i menu podczas gry</string>
     <string name="exit_zen_mode">Wyjdź z trybu Zen</string>
     <string name="settings_appearance">Wygląd</string>
     <string name="settings_theme_mode">Motyw kolorystyczny</string>
+    <string name="settings_card_theme_mode">Motyw kart</string>
     <string name="theme_mode_system">Systemowy</string>
     <string name="theme_mode_light">Jasny</string>
     <string name="theme_mode_dark">Ciemny</string>
@@ -145,4 +144,29 @@
     <string name="theme_midnight_ocean">Nocny Ocean</string>
     <string name="theme_warm_sand">Ciepły Piasek</string>
     <string name="theme_amoled_minimal">AMOLED Minimal</string>
+    <string name="settings_home_animations">Animacje na ekranie głównym</string>
+    <string name="settings_home_animations_desc">Płynne krążenie małych kart wokół tytułu</string>
+    <string name="settings_shuffle_animations">Animacja tasowania planszy</string>
+    <string name="settings_shuffle_animations_desc">Wyłącz, aby użyć prostego przejścia z trybu oszczędzania energii</string>
+    <string name="settings_accessibility">Ułatwienia dostępu</string>
+    <string name="settings_accessible_cards">Większe i czytelniejsze karty</string>
+    <string name="settings_accessible_cards_desc">Powiększ cyfry, symbole oraz wysokość kart w pionie</string>
+
+    <!-- Tutorial -->
+    <string name="tutorial_title">Jak grać</string>
+    <string name="tutorial_button_desc">Poznaj zasady FreeCell i sterowanie</string>
+    <string name="tutorial_goal_title">Cel gry</string>
+    <string name="tutorial_goal_body">Przenieś wszystkie 52 karty na cztery złote stosy końcowe w prawym górnym rogu, układając każdy kolor rosnąco od Asa (A) do Króla (K).</string>
+    <string name="tutorial_areas_title">Obszary planszy</string>
+    <string name="tutorial_areas_body">• Pola pomocnicze (lewa góra): 4 tymczasowe miejsca na 1 kartę.\n• Stosy końcowe (prawa góra): układaj A → K w tym samym kolorze.\n• Plansza (8 kolumn): układaj karty malejąco (K → A), naprzemiennie czerwone i czarne.</string>
+    <string name="tutorial_moves_title">Przenoszenie kart</string>
+    <string name="tutorial_moves_body">Przeciągaj karty palcem albo dotknij raz, aby podświetlić ruch, i drugi raz na zaznaczenie, by wykonać automatyczny ruch. Możesz przenosić uporządkowane sekwencje kart: (1 + wolne pola) × 2^(puste kolumny). Na pustą kolumnę można położyć dowolną kartę lub poprawny stos.</string>
+    <string name="tutorial_tips_title">Wskazówki</string>
+    <string name="tutorial_tips_body">• Cofnięcie ruchu nic nie kosztuje.\n• Podpowiedź wskazuje sugerowany ruch (kara +2:00 do czasu).\n• Każde rozdanie na wszystkich 4 poziomach trudności jest sprawdzone pod kątem rozwiązywalności.</string>
+
+    <!-- About -->
+    <string name="settings_about">O aplikacji</string>
+    <string name="about_version_label">Wersja %s</string>
+    <string name="about_description">Klasyczny pasjans FreeCell ze sprawdzoną rozwiązywalnością rozdań, adaptacyjnymi motywami Material You i systemem rang XP.</string>
+    <string name="about_github_button">GitHub</string>
 </resources>

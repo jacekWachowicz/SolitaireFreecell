@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,112 +61,237 @@ fun LevelsRoadmapDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = colors.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 460.dp),
-        ) {
-            Column(
+        if (isLandscape) {
+            val dialogHeight = (configuration.screenHeightDp * 0.88f).coerceIn(250f, 410f).dp
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = colors.surfaceContainerHigh,
+                tonalElevation = 6.dp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 760.dp)
+                    .height(dialogHeight),
             ) {
-                Text(
-                    text = appString(R.string.levels_and_ranks_title),
-                    color = colors.onSurface,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = colors.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier
+                            .weight(0.44f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            XpProgressBar(progress = levelProgress)
-                            Spacer(modifier = Modifier.height(4.dp))
+                        Column {
                             Text(
-                                text = appString(R.string.total_xp_label, levelProgress.totalXp),
-                                color = colors.onSurfaceVariant,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
+                                text = appString(R.string.levels_and_ranks_title),
+                                color = colors.onSurface,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        XpProgressBar(progress = levelProgress)
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = appString(R.string.total_xp_label, levelProgress.totalXp),
+                                            color = colors.onSurfaceVariant,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = selectedTab == 0,
+                                    onClick = { selectedTab = 0 },
+                                    label = {
+                                        Text(
+                                            text = appString(R.string.tab_ranks),
+                                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                        )
+                                    },
+                                )
+                                FilterChip(
+                                    selected = selectedTab == 1,
+                                    onClick = { selectedTab = 1 },
+                                    label = {
+                                        Text(
+                                            text = appString(R.string.tab_levels),
+                                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start,
+                        ) {
+                            TextButton(onClick = onDismiss) {
+                                Text(
+                                    text = appString(R.string.close),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(0.56f)
+                            .fillMaxHeight(),
+                    ) {
+                        if (selectedTab == 0) {
+                            RanksTabContent(
+                                levelProgress = levelProgress,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            LevelsTabContent(
+                                levelProgress = levelProgress,
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        label = {
-                            Text(
-                                text = appString(R.string.tab_ranks),
-                                fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        },
-                    )
-                    FilterChip(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        label = {
-                            Text(
-                                text = appString(R.string.tab_levels),
-                                fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        },
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (selectedTab == 0) {
-                    RanksTabContent(
-                        levelProgress = levelProgress,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(316.dp),
-                    )
-                } else {
-                    LevelsTabContent(
-                        levelProgress = levelProgress,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(316.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+            }
+        } else {
+            val maxDialogHeight = (configuration.screenHeightDp * 0.88f).coerceAtLeast(320f).dp
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = colors.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 460.dp)
+                    .heightIn(max = maxDialogHeight),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(
-                            text = appString(R.string.close),
-                            fontWeight = FontWeight.SemiBold,
+                    Text(
+                        text = appString(R.string.levels_and_ranks_title),
+                        color = colors.onSurface,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = colors.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                XpProgressBar(progress = levelProgress)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = appString(R.string.total_xp_label, levelProgress.totalXp),
+                                    color = colors.onSurfaceVariant,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            label = {
+                                Text(
+                                    text = appString(R.string.tab_ranks),
+                                    fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
                         )
+                        FilterChip(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            label = {
+                                Text(
+                                    text = appString(R.string.tab_levels),
+                                    fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .heightIn(min = 200.dp, max = 330.dp),
+                    ) {
+                        if (selectedTab == 0) {
+                            RanksTabContent(
+                                levelProgress = levelProgress,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            LevelsTabContent(
+                                levelProgress = levelProgress,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = onDismiss) {
+                            Text(
+                                text = appString(R.string.close),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -344,7 +473,7 @@ private fun LevelsTabContent(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(292.dp),
+                .weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item { Spacer(modifier = Modifier.height(2.dp)) }

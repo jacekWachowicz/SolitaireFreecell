@@ -493,11 +493,18 @@ private val SolitaireTypography = Typography(
 fun FreeCellSolitaireTheme(
     themeId: String = ThemeRegistry.THEME_MATERIAL_YOU,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    cardThemeMode: ThemeMode = ThemeMode.SYSTEM,
     useDynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val systemDark = isSystemInDarkTheme()
     val isDarkTheme = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val isDarkCards = when (cardThemeMode) {
+        ThemeMode.SYSTEM -> systemDark
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
@@ -520,6 +527,7 @@ fun FreeCellSolitaireTheme(
     val cardPalette = buildCardPalette(
         themeId = themeId,
         isDarkTheme = isDarkTheme,
+        isDarkCards = isDarkCards,
         colorScheme = colorScheme,
     )
 
@@ -538,6 +546,7 @@ fun FreeCellSolitaireTheme(
 private fun buildCardPalette(
     themeId: String,
     isDarkTheme: Boolean,
+    isDarkCards: Boolean,
     colorScheme: ColorScheme,
 ): SolitaireCardPalette {
     val selectionBlue = if (isDarkTheme) Color(0xFF64B5F6) else Color(0xFF1976D2)
@@ -548,11 +557,15 @@ private fun buildCardPalette(
             themeId = themeId,
             tableCenter = if (isDarkTheme) Color(0xFF1B6E41) else Color(0xFFE7F5EC),
             tableEdge = if (isDarkTheme) Color(0xFF0A361E) else Color(0xFFD5EBDD),
-            cardFace = Color(0xFFFFFDF7),
-            cardFaceBottom = Color(0xFFF6F2E7),
-            cardBorder = if (isDarkTheme) Color(0xFFD2D7D3) else Color(0xFFB8CBBF),
-            cardRed = Color(0xFFE01E26),
-            cardBlack = Color(0xFF121814),
+            cardFace = if (isDarkCards) Color(0xFF17221B) else Color(0xFFFFFDF7),
+            cardFaceBottom = if (isDarkCards) Color(0xFF111914) else Color(0xFFF6F2E7),
+            cardBorder = when {
+                isDarkCards -> Color(0xFF314438)
+                isDarkTheme -> Color(0xFFD2D7D3)
+                else -> Color(0xFFB8CBBF)
+            },
+            cardRed = if (isDarkCards) Color(0xFFFF5258) else Color(0xFFE01E26),
+            cardBlack = if (isDarkCards) Color(0xFFEAF2EC) else Color(0xFF121814),
             slotContainer = if (isDarkTheme) Color(0x3D041C0E) else Color(0xFFCEE3D6),
             slotBorder = if (isDarkTheme) Color(0x5CE8F5EC) else Color(0xFF93B39F),
             foundationContainer = if (isDarkTheme) Color(0x52082E18) else Color(0xFFBCE4CB),
@@ -567,11 +580,15 @@ private fun buildCardPalette(
             themeId = themeId,
             tableCenter = if (isDarkTheme) Color(0xFF18385C) else Color(0xFFEAF2FA),
             tableEdge = if (isDarkTheme) Color(0xFF0B1C30) else Color(0xFFD7E5F4),
-            cardFace = Color(0xFFF9FCFF),
-            cardFaceBottom = Color(0xFFEEF4FB),
-            cardBorder = if (isDarkTheme) Color(0xFFC8D5E3) else Color(0xFFB6C7DA),
-            cardRed = Color(0xFFE22434),
-            cardBlack = Color(0xFF111B26),
+            cardFace = if (isDarkCards) Color(0xFF18222E) else Color(0xFFF9FCFF),
+            cardFaceBottom = if (isDarkCards) Color(0xFF111923) else Color(0xFFEEF4FB),
+            cardBorder = when {
+                isDarkCards -> Color(0xFF33455C)
+                isDarkTheme -> Color(0xFFC8D5E3)
+                else -> Color(0xFFB6C7DA)
+            },
+            cardRed = if (isDarkCards) Color(0xFFFF5664) else Color(0xFFE22434),
+            cardBlack = if (isDarkCards) Color(0xFFE7EFF8) else Color(0xFF111B26),
             slotContainer = if (isDarkTheme) Color(0x3D061221) else Color(0xFFD2E1F0),
             slotBorder = if (isDarkTheme) Color(0x59D2E4FF) else Color(0xFF97AEC7),
             foundationContainer = if (isDarkTheme) Color(0x520B2746) else Color(0xFFC2DCFA),
@@ -586,11 +603,15 @@ private fun buildCardPalette(
             themeId = themeId,
             tableCenter = if (isDarkTheme) Color(0xFF2B201A) else Color(0xFFF6EFE7),
             tableEdge = if (isDarkTheme) Color(0xFF19120E) else Color(0xFFE8DDD0),
-            cardFace = Color(0xFFFFFAF2),
-            cardFaceBottom = Color(0xFFF5ECE0),
-            cardBorder = if (isDarkTheme) Color(0xFFDCCFC2) else Color(0xFFCBBBA9),
-            cardRed = Color(0xFFC92228),
-            cardBlack = Color(0xFF1E1612),
+            cardFace = if (isDarkCards) Color(0xFF241D18) else Color(0xFFFFFAF2),
+            cardFaceBottom = if (isDarkCards) Color(0xFF1A1511) else Color(0xFFF5ECE0),
+            cardBorder = when {
+                isDarkCards -> Color(0xFF473A32)
+                isDarkTheme -> Color(0xFFDCCFC2)
+                else -> Color(0xFFCBBBA9)
+            },
+            cardRed = if (isDarkCards) Color(0xFFFF5A54) else Color(0xFFC92228),
+            cardBlack = if (isDarkCards) Color(0xFFF3EAE1) else Color(0xFF1E1612),
             slotContainer = if (isDarkTheme) Color(0x47120C09) else Color(0xFFE5D9CB),
             slotBorder = if (isDarkTheme) Color(0x59E4BFA9) else Color(0xFFB5A391),
             foundationContainer = if (isDarkTheme) Color(0x52442716) else Color(0xFFF7D5C1),
@@ -605,11 +626,11 @@ private fun buildCardPalette(
             themeId = themeId,
             tableCenter = if (isDarkTheme) Color(0xFF000000) else Color(0xFFF8F9FB),
             tableEdge = if (isDarkTheme) Color(0xFF000000) else Color(0xFFEEF1F5),
-            cardFace = if (isDarkTheme) Color(0xFF1B1F26) else Color(0xFFFFFFFF),
-            cardFaceBottom = if (isDarkTheme) Color(0xFF13161C) else Color(0xFFF5F6F8),
-            cardBorder = if (isDarkTheme) Color(0xFF38404D) else Color(0xFFC8CFD8),
-            cardRed = if (isDarkTheme) Color(0xFFFF5258) else Color(0xFFDC1B24),
-            cardBlack = if (isDarkTheme) Color(0xFFE8EDF5) else Color(0xFF101318),
+            cardFace = if (isDarkCards) Color(0xFF1B1F26) else Color(0xFFFFFFFF),
+            cardFaceBottom = if (isDarkCards) Color(0xFF13161C) else Color(0xFFF5F6F8),
+            cardBorder = if (isDarkCards) Color(0xFF38404D) else Color(0xFFC8CFD8),
+            cardRed = if (isDarkCards) Color(0xFFFF5258) else Color(0xFFDC1B24),
+            cardBlack = if (isDarkCards) Color(0xFFE8EDF5) else Color(0xFF101318),
             slotContainer = if (isDarkTheme) Color(0xFF090B0E) else Color(0xFFEAECEF),
             slotBorder = if (isDarkTheme) Color(0xFF262C35) else Color(0xFFBCC4CF),
             foundationContainer = if (isDarkTheme) Color(0xFF0D131D) else Color(0xFFD8E4FA),
@@ -624,11 +645,23 @@ private fun buildCardPalette(
             themeId = ThemeRegistry.THEME_MATERIAL_YOU,
             tableCenter = colorScheme.background,
             tableEdge = colorScheme.surfaceContainerLow,
-            cardFace = if (isDarkTheme) Color(0xFFF6F6F2) else Color(0xFFFFFFFF),
-            cardFaceBottom = if (isDarkTheme) Color(0xFFECECE6) else Color(0xFFF6F8F6),
-            cardBorder = if (isDarkTheme) Color(0xFFD2D7D3) else colorScheme.outlineVariant,
-            cardRed = Color(0xFFDC1B24),
-            cardBlack = Color(0xFF141820),
+            cardFace = when {
+                isDarkCards -> Color(0xFF1D221F)
+                isDarkTheme -> Color(0xFFF6F6F2)
+                else -> Color(0xFFFFFFFF)
+            },
+            cardFaceBottom = when {
+                isDarkCards -> Color(0xFF141816)
+                isDarkTheme -> Color(0xFFECECE6)
+                else -> Color(0xFFF6F8F6)
+            },
+            cardBorder = when {
+                isDarkCards -> Color(0xFF3A433E)
+                isDarkTheme -> Color(0xFFD2D7D3)
+                else -> colorScheme.outlineVariant
+            },
+            cardRed = if (isDarkCards) Color(0xFFFF5258) else Color(0xFFDC1B24),
+            cardBlack = if (isDarkCards) Color(0xFFEAF0EC) else Color(0xFF141820),
             slotContainer = colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
             slotBorder = colorScheme.outlineVariant,
             foundationContainer = colorScheme.primaryContainer.copy(alpha = 0.55f),

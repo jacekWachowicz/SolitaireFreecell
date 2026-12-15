@@ -56,6 +56,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solitaire.freecell.ui.components.SettingsDialog
+import com.solitaire.freecell.ui.components.TutorialDialog
 import com.solitaire.freecell.ui.components.rememberIsPowerSaveMode
 import com.solitaire.freecell.ui.game.AppScreen
 import com.solitaire.freecell.ui.game.GameScreen
@@ -212,6 +213,7 @@ class MainActivity : ComponentActivity() {
                 FreeCellSolitaireTheme(
                     themeId = uiState.settings.selectedThemeId,
                     themeMode = uiState.settings.themeMode,
+                    cardThemeMode = uiState.settings.cardThemeMode,
                     useDynamicColor = uiState.settings.useDynamicColor,
                 ) {
                     val isDarkTheme = LocalIsDarkTheme.current
@@ -244,7 +246,7 @@ class MainActivity : ComponentActivity() {
                     val isPowerSave = rememberIsPowerSaveMode()
                     val isHomeVisible = uiState.currentScreen == AppScreen.HOME || showPredictiveOverlay
                     val homeOrbitController = rememberHomeOrbitController(
-                        isAnimating = isHomeVisible && !isPowerSave,
+                        isAnimating = isHomeVisible && !isPowerSave && uiState.settings.homeAnimationsEnabled,
                     )
 
                     Box(
@@ -372,7 +374,6 @@ class MainActivity : ComponentActivity() {
                                         onClearSelection = viewModel::clearSelection,
                                         onUndo = viewModel::undo,
                                         onHint = viewModel::requestHint,
-                                        onAutoComplete = viewModel::triggerAutoComplete,
                                         onToggleZenMode = viewModel::toggleZenMode,
                                         onDealShuffleFinished = viewModel::onDealShuffleFinished,
                                         onOpenNewGameDialog = viewModel::openNewGameDialog,
@@ -384,6 +385,7 @@ class MainActivity : ComponentActivity() {
                                         onNavigateHome = viewModel::navigateToHome,
                                         onNavigateStats = viewModel::navigateToStats,
                                         onOpenSettings = viewModel::openSettings,
+                                        onOpenTutorial = viewModel::openTutorial,
                                     )
 
                                     AppScreen.STATS -> StatsScreen(
@@ -421,14 +423,22 @@ class MainActivity : ComponentActivity() {
                             onLanguageSelected = viewModel::updateLanguage,
                             onThemeSelected = viewModel::updateSelectedTheme,
                             onThemeModeSelected = viewModel::updateThemeMode,
+                            onCardThemeModeSelected = viewModel::updateCardThemeMode,
                             onDynamicColorChanged = viewModel::updateUseDynamicColor,
+                            onHomeAnimationsChanged = viewModel::updateHomeAnimationsEnabled,
+                            onShuffleAnimationsChanged = viewModel::updateShuffleAnimationsEnabled,
+                            onAccessibleCardsChanged = viewModel::updateAccessibleCards,
                             onZenModeChanged = viewModel::setZenMode,
                             onAutoSafeMoveChanged = viewModel::updateAutoSafeMove,
                             onDoubleTapSmartMoveChanged = viewModel::updateDoubleTapSmartMove,
-                            onShowAutoCompleteButtonChanged = viewModel::updateShowAutoCompleteButton,
                             onShowTimerAndScoreChanged = viewModel::updateShowTimerAndScore,
+                            onOpenTutorial = viewModel::openTutorial,
                             onDismiss = viewModel::closeSettings,
                         )
+                    }
+
+                    if (uiState.showTutorialDialog) {
+                        TutorialDialog(onDismiss = viewModel::closeTutorial)
                     }
                 }
             }

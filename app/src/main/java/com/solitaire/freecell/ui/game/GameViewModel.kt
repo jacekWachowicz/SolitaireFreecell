@@ -77,6 +77,7 @@ data class MainUiState(
     val victoryAward: XpAward? = null,
     val showNewGameDialog: Boolean = false,
     val showSettingsDialog: Boolean = false,
+    val showTutorialDialog: Boolean = false,
     val pendingStreakResetWarning: Boolean = false,
     val lastMoveBatch: MoveAnimationBatch? = null,
     val hintPenaltyPulseId: Long = 0L,
@@ -221,6 +222,14 @@ class GameViewModel(
         _uiState.update { it.copy(showSettingsDialog = false) }
     }
 
+    fun openTutorial() {
+        _uiState.update { it.copy(showTutorialDialog = true) }
+    }
+
+    fun closeTutorial() {
+        _uiState.update { it.copy(showTutorialDialog = false) }
+    }
+
     fun openNewGameDialog() {
         if (_uiState.value.isGeneratingDeal) return
         _uiState.update {
@@ -267,9 +276,27 @@ class GameViewModel(
         }
     }
 
-    fun updateShowAutoCompleteButton(enabled: Boolean) {
+    fun updateCardThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
-            storage.updateSettings { it.copy(showAutoCompleteButton = enabled) }
+            storage.updateSettings { it.copy(cardThemeMode = mode) }
+        }
+    }
+
+    fun updateHomeAnimationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(homeAnimationsEnabled = enabled) }
+        }
+    }
+
+    fun updateShuffleAnimationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(shuffleAnimationsEnabled = enabled) }
+        }
+    }
+
+    fun updateAccessibleCards(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(accessibleCards = enabled) }
         }
     }
 
