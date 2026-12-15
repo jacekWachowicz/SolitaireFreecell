@@ -36,24 +36,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
-internal fun computeTableauStepDp(
-    columnSize: Int,
-    cardHeight: Dp,
-    availableTableauHeight: Dp,
-    isLandscape: Boolean,
-): Dp {
-    val idealStep = if (isLandscape) {
-        (cardHeight * 0.31f).coerceIn(16.dp, 26.dp)
-    } else {
-        (cardHeight * 0.30f).coerceIn(18.dp, 29.dp)
-    }
-    if (columnSize <= 1) return idealStep
-    val minStep = if (isLandscape) 11.dp else 8.dp
-    val maxStep = ((availableTableauHeight - cardHeight - 4.dp) / (columnSize - 1))
-        .coerceAtLeast(minStep)
-    return minOf(idealStep, maxStep)
-}
-
 internal fun computeCardSlotsPx(
     tableau: List<List<Card>>,
     boardWidthPx: Float,
@@ -67,15 +49,16 @@ internal fun computeCardSlotsPx(
     val result = HashMap<Int, Pair<Offset, Float>>(52)
     tableau.forEachIndexed { colIdx, colCards ->
         val colX = colIdx * (cardWidthPx + colGapPx)
-        val stepDp = computeTableauStepDp(
-            columnSize = colCards.size,
-            cardHeight = cardHeight,
-            availableTableauHeight = availableTableauHeight,
+        val layout = TableauLayoutCalculator.computeColumnLayout(
+            cards = colCards,
+            cardHeightDp = cardHeight.value,
+            availableHeightDp = availableTableauHeight.value,
             isLandscape = isLandscape,
+            isExpanded = false,
         )
-        val stepPx = with(density) { stepDp.toPx() }
         colCards.forEachIndexed { rowIdx, card ->
-            val y = rowIdx * stepPx
+            val yDp = layout.offsetsDp.getOrElse(rowIdx) { 0f }
+            val y = with(density) { yDp.dp.toPx() }
             val z = rowIdx.toFloat() + colIdx * 0.01f
             result[card.id] = Offset(colX, y) to z
         }

@@ -86,9 +86,9 @@ class XpCalculatorTest {
         assertEquals(150L, p2.statsFor(Difficulty.EXPERT).bestTimeSeconds)
         assertEquals(95, p2.statsFor(Difficulty.EXPERT).fewestMoves)
 
-        // Abandoning/losing resets current streaks while keeping bestStreak and XP
+        // Abandoning/losing on MEDIUM resets ONLY MEDIUM streak while keeping EXPERT streak & XP intact
         val p3 = XpCalculator.recordLossOrAbandon(p2, Difficulty.MEDIUM, elapsedSeconds = 60L)
-        assertEquals(0, p3.globalCurrentStreak)
+        assertEquals(2, p3.statsFor(Difficulty.EXPERT).currentStreak)
         assertEquals(2, p3.globalBestStreak)
         assertEquals(765L, p3.totalXp)
         assertEquals(3, p3.totalGamesPlayed)
@@ -96,9 +96,12 @@ class XpCalculatorTest {
         assertEquals(390L, p3.overallTotalTimeSeconds)
         assertEquals(130L, p3.overallAverageTimeSeconds)
         assertEquals(0, p3.statsFor(Difficulty.MEDIUM).currentStreak)
-        assertFalse(XpCalculator.tierForLevel(10) == PlayerTier.SILVER)
-        assertEquals(PlayerTier.GOLD, XpCalculator.tierForLevel(10))
-        assertEquals(PlayerTier.LEGEND, XpCalculator.tierForLevel(50))
+        assertEquals(PlayerTier.BRONZE, XpCalculator.tierForLevel(9))
+        assertEquals(PlayerTier.SILVER, XpCalculator.tierForLevel(10))
+        assertEquals(PlayerTier.GOLD, XpCalculator.tierForLevel(25))
+        assertEquals(PlayerTier.PLATINUM, XpCalculator.tierForLevel(45))
+        assertEquals(PlayerTier.DIAMOND, XpCalculator.tierForLevel(70))
+        assertEquals(PlayerTier.LEGEND, XpCalculator.tierForLevel(100))
     }
 
     @Test
@@ -197,8 +200,8 @@ class XpCalculatorTest {
     }
 
     @Test
-    fun totalXpForLevelMatchesCalculateLevelProgressBoundaries() {
-        for (lvl in listOf(1, 2, 5, 10, 20, 35, 50)) {
+    fun totalXpForLevelMatchesCalculateLevelProgressBoundariesAndInfiniteScaling() {
+        for (lvl in listOf(1, 2, 10, 25, 45, 70, 100, 150, 250)) {
             val thresholdXp = XpCalculator.totalXpForLevel(lvl)
             val atThreshold = XpCalculator.calculateLevelProgress(thresholdXp)
             assertEquals("Level at $thresholdXp XP", lvl, atThreshold.level)
@@ -206,7 +209,49 @@ class XpCalculatorTest {
             if (lvl > 1) {
                 val belowThreshold = XpCalculator.calculateLevelProgress(thresholdXp - 1)
                 assertEquals("Level just below level $lvl", lvl - 1, belowThreshold.level)
+                assertTrue(
+                    "Each level must take strictly more XP than previous",
+                    XpCalculator.xpRequiredForNextLevel(lvl) > XpCalculator.xpRequiredForNextLevel(lvl - 1),
+                )
             }
         }
+    }
+
+    @Test
+    fun winStreaksAndMultipliersAreIsolatedPerDifficulty() {
+        var profile = PlayerProfile()
+        // Win 3 Easy games in a row -> Easy streak = 3 (1.5x)
+        repeat(3) { idx ->
+            val (next, award) = XpCalculator.recordWin(
+                profile = profile,
+                difficulty = Difficulty.EASY,
+                elapsedSeconds = 90L,
+                moves = 60,
+                score = 500,
+            )
+            profile = next
+            assertEquals(idx + 1, award.newStreak)
+        }
+        assertEquals(3, profile.statsFor(Difficulty.EASY).currentStreak)
+        assertEquals(0, profile.statsFor(Difficulty.EXPERT).currentStreak)
+
+        // Switching to Expert must NOT inherit Easy's streak -> streak starts at 1 (1.0x = 300 XP)
+        val (afterExpertWin, expertAward) = XpCalculator.recordWin(
+            profile = profile,
+            difficulty = Difficulty.EXPERT,
+            elapsedSeconds = 200L,
+            moves = 110,
+            score = 600,
+        )
+        assertEquals(1, expertAward.newStreak)
+        assertEquals(1.0, expertAward.streakMultiplier, 0.001)
+        assertEquals(300, expertAward.totalXpEarned)
+        assertEquals(3, afterExpertWin.statsFor(Difficulty.EASY).currentStreak)
+        assertEquals(1, afterExpertWin.statsFor(Difficulty.EXPERT).currentStreak)
+
+        // Losing on Easy resets Easy's streak without affecting Expert's streak
+        val afterEasyLoss = XpCalculator.recordLossOrAbandon(afterExpertWin, Difficulty.EASY, 45L)
+        assertEquals(0, afterEasyLoss.statsFor(Difficulty.EASY).currentStreak)
+        assertEquals(1, afterEasyLoss.statsFor(Difficulty.EXPERT).currentStreak)
     }
 }

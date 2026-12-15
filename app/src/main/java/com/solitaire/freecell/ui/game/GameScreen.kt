@@ -194,7 +194,8 @@ fun GameScreen(
 
     val slotBounds = remember { mutableStateMapOf<CardLocation, Rect>() }
     val cardPositionsInRoot = remember { mutableStateMapOf<Int, Offset>() }
-    val tableauColumnStepsPx = remember { mutableStateMapOf<Int, Float>() }
+    val tableauColumnOffsetsPx = remember { mutableStateMapOf<Int, List<Float>>() }
+    var expandedCompressedColumn by remember { mutableStateOf<Int?>(null) }
     var activeDrag by remember { mutableStateOf<ActiveDragState?>(null) }
     val activeFlights = remember { mutableStateListOf<CardFlightAnimation>() }
     var nextFlightId by remember { mutableLongStateOf(1L) }
@@ -224,7 +225,12 @@ fun GameScreen(
         if (uiState.shuffleGenerationId > 0L) {
             activeFlights.clear()
             activeDrag = null
+            expandedCompressedColumn = null
         }
+    }
+
+    LaunchedEffect(game.tableau) {
+        expandedCompressedColumn = null
     }
 
     // Unified HUD reveal fraction [0f = Zen, 1f = Full HUD] shared between toggle and predictive back
@@ -277,8 +283,9 @@ fun GameScreen(
             is CardLocation.FreeCell, is CardLocation.Foundation -> base
             is CardLocation.Tableau -> {
                 val idx = fromCardIndex ?: 0
-                val stepPx = tableauColumnStepsPx[from.column] ?: lastOverlapStepPx
-                base + Offset(0f, stepPx * idx)
+                val offsets = tableauColumnOffsetsPx[from.column]
+                val yPx = offsets?.getOrNull(idx) ?: (lastOverlapStepPx * idx)
+                base + Offset(0f, yPx)
             }
         }
     }
@@ -289,8 +296,14 @@ fun GameScreen(
             is CardLocation.FreeCell, is CardLocation.Foundation -> base
             is CardLocation.Tableau -> {
                 val idx = customIndex ?: state.tableau[to.column].size
-                val stepPx = tableauColumnStepsPx[to.column] ?: lastOverlapStepPx
-                base + Offset(0f, stepPx * idx)
+                val offsets = tableauColumnOffsetsPx[to.column]
+                val yPx = when {
+                    offsets == null -> lastOverlapStepPx * idx
+                    idx < offsets.size -> offsets[idx]
+                    offsets.isNotEmpty() -> offsets.last() + lastOverlapStepPx * (idx - offsets.lastIndex)
+                    else -> 0f
+                }
+                base + Offset(0f, yPx)
             }
         }
     }
@@ -313,13 +326,7 @@ fun GameScreen(
                 ?: return@forEach
             val destTopLeft = destinationTopLeftInRoot(game, event.to, event.destStartIndex)
                 ?: return@forEach
-            val stepPx = if (event.from is CardLocation.Tableau) {
-                tableauColumnStepsPx[event.from.column] ?: lastOverlapStepPx
-            } else if (event.to is CardLocation.Tableau) {
-                tableauColumnStepsPx[event.to.column] ?: lastOverlapStepPx
-            } else {
-                lastOverlapStepPx
-            }
+            val stepPx = lastOverlapStepPx
 
             activeFlights += CardFlightAnimation(
                 id = nextFlightId++,
@@ -360,6 +367,9 @@ fun GameScreen(
 
     fun startActiveDrag(start: ActiveDragState) {
         onClearSelection()
+        if (expandedCompressedColumn != null && start.from != CardLocation.Tableau(expandedCompressedColumn!!)) {
+            expandedCompressedColumn = null
+        }
         activeDrag = start.copy(dragId = nextDragId++)
     }
 
@@ -431,7 +441,10 @@ fun GameScreen(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onClearSelection,
+                    onClick = {
+                        expandedCompressedColumn = null
+                        onClearSelection()
+                    },
                 ),
         ) {
         Box(
@@ -771,15 +784,23 @@ fun GameScreen(
                                         val dragForThisColumn = activeDrag?.takeIf { it.from == loc }
                                         val dragStartIndex = dragForThisColumn?.cardIndex ?: Int.MAX_VALUE
 
-                                        val step = computeTableauStepDp(
-                                            columnSize = columnCards.size,
-                                            cardHeight = cardHeight,
-                                            availableTableauHeight = availableTableauHeight,
+                                        val readableStepDp = TableauLayoutCalculator.idealStepDp(
+                                            cardHeightDp = cardHeight.value,
                                             isLandscape = isLandscape,
+                                        ).dp
+                                        val readableStepPx = with(density) { readableStepDp.toPx() }
+                                        if (colIdx == 0) lastOverlapStepPx = readableStepPx
+
+                                        val layout = TableauLayoutCalculator.computeColumnLayout(
+                                            cards = columnCards,
+                                            cardHeightDp = cardHeight.value,
+                                            availableHeightDp = availableTableauHeight.value,
+                                            isLandscape = isLandscape,
+                                            isExpanded = expandedCompressedColumn == colIdx,
                                         )
-                                        val stepPx = with(density) { step.toPx() }
-                                        tableauColumnStepsPx[colIdx] = stepPx
-                                        if (colIdx == 0) lastOverlapStepPx = stepPx
+                                        tableauColumnOffsetsPx[colIdx] = layout.offsetsDp.map { yDp ->
+                                            with(density) { yDp.dp.toPx() }
+                                        }
 
                                         val isColumnDropTarget = activeDrag?.hoveredTarget == loc
                                         val isColumnHintTarget = uiState.activeHint?.to == loc
@@ -824,10 +845,16 @@ fun GameScreen(
                                             } == true
 
                                             val isDropGlowOnBottom = isColumnDropTarget && idx == columnCards.lastIndex
+                                            val isCompressedCard = idx in layout.compressedIndices
+                                            val animatedYDp by animateDpAsState(
+                                                targetValue = layout.offsetsDp.getOrElse(idx) { 0f }.dp,
+                                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                                                label = "cardY_${colIdx}_${card.id}",
+                                            )
 
                                             Box(
                                                 modifier = Modifier
-                                                    .offset(y = step * idx)
+                                                    .offset(y = animatedYDp)
                                                     .width(cardWidth)
                                                     .height(cardHeight)
                                                     .zIndex(idx.toFloat()),
@@ -849,11 +876,25 @@ fun GameScreen(
                                                             FreeCellRules.getMovableTailFromTableau(currentGameState, colIdx, idx) != null
                                                         }
                                                     },
-                                                    overlapStepPx = stepPx,
+                                                    overlapStepPx = readableStepPx,
                                                     onPositioned = { topLeft ->
                                                         cardPositionsInRoot[card.id] = topLeft
                                                     },
-                                                    onTap = { currentOnCardTapped(loc, idx) },
+                                                    onTap = {
+                                                        if (isCompressedCard) {
+                                                            currentHaptics?.selectionTick()
+                                                            expandedCompressedColumn = if (expandedCompressedColumn == colIdx) {
+                                                                null
+                                                            } else {
+                                                                colIdx
+                                                            }
+                                                        } else {
+                                                            if (expandedCompressedColumn != null && expandedCompressedColumn != colIdx) {
+                                                                expandedCompressedColumn = null
+                                                            }
+                                                            currentOnCardTapped(loc, idx)
+                                                        }
+                                                    },
                                                     onDragStart = ::startActiveDrag,
                                                     onDragUpdate = ::updateActiveDrag,
                                                     onDragEnd = {
@@ -1313,7 +1354,8 @@ private fun PortraitTopHud(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalSolitaireHaptics.current
-    val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
+    val diffStreak = uiState.profile.statsFor(game.difficulty).currentStreak
+    val multiplier = XpCalculator.streakMultiplier(diffStreak)
 
     Surface(
         shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
@@ -1387,7 +1429,7 @@ private fun PortraitTopHud(
                         compact = true,
                     )
                     StreakPill(
-                        streak = uiState.profile.globalCurrentStreak,
+                        streak = diffStreak,
                         multiplier = multiplier,
                     )
                     val zenInteraction = remember { MutableInteractionSource() }
@@ -1464,7 +1506,8 @@ private fun LandscapeTopHud(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalSolitaireHaptics.current
-    val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
+    val diffStreak = uiState.profile.statsFor(game.difficulty).currentStreak
+    val multiplier = XpCalculator.streakMultiplier(diffStreak)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1521,7 +1564,7 @@ private fun LandscapeTopHud(
                     compact = true,
                 )
                 StreakPill(
-                    streak = uiState.profile.globalCurrentStreak,
+                    streak = diffStreak,
                     multiplier = multiplier,
                 )
             }

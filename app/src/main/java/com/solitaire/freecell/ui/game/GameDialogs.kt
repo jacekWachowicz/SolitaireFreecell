@@ -74,6 +74,7 @@ import com.solitaire.freecell.domain.model.XpAward
 import com.solitaire.freecell.ui.components.ExpressiveModalDialog
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
+import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.expressivePress
 import com.solitaire.freecell.ui.components.formatMultiplier
@@ -751,7 +752,9 @@ fun NewGameDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Difficulty.entries.forEach { diff ->
-                    val xp = XpCalculator.calculateXpEarned(diff, profile.globalCurrentStreak + 1)
+                    val diffStreak = profile.statsFor(diff).currentStreak
+                    val diffMultiplier = XpCalculator.streakMultiplier(diffStreak)
+                    val xp = XpCalculator.calculateXpEarned(diff, diffStreak + 1)
                     val accent = diff.accentColor()
                     val rowBgStart = lerp(colors.surfaceContainer, accent, if (isDark) 0.44f else 0.30f)
                     val rowBgEnd = lerp(colors.surfaceContainer, accent, if (isDark) 0.26f else 0.16f)
@@ -808,18 +811,29 @@ fun NewGameDialog(
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(xpBadgeBg)
-                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = appString(R.string.xp_with_streak_label, xp),
-                                    color = xpBadgeText,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
+                                if (diffStreak > 0) {
+                                    StreakPill(
+                                        streak = diffStreak,
+                                        multiplier = diffMultiplier,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(xpBadgeBg)
+                                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = appString(R.string.xp_with_streak_label, xp),
+                                        color = xpBadgeText,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
                             }
                         }
                     }

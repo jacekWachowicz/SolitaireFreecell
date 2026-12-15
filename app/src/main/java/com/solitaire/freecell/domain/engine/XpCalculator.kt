@@ -25,11 +25,8 @@ object XpCalculator {
 
     fun totalXpForLevel(level: Int): Long {
         if (level <= 1) return 0L
-        var total = 0L
-        for (lvl in 1 until level) {
-            total += xpRequiredForNextLevel(lvl)
-        }
-        return total
+        val n = (level - 1).toLong()
+        return n * (200L + (n - 1L) * 50L) / 2L
     }
 
     fun tierForLevel(level: Int): PlayerTier =
@@ -75,11 +72,11 @@ object XpCalculator {
     ): Pair<PlayerProfile, XpAward> {
         val cleanElapsed = elapsedSeconds.coerceAtLeast(0L)
         val previousProgress = calculateLevelProgress(profile.totalXp)
-        val newGlobalStreak = profile.globalCurrentStreak + 1
-        val newGlobalBestStreak = maxOf(profile.globalBestStreak, newGlobalStreak)
-        val multiplier = streakMultiplier(newGlobalStreak)
 
         val currentDiffStats = profile.statsFor(difficulty)
+        val nextDiffStreak = currentDiffStats.currentStreak + 1
+        val multiplier = streakMultiplier(nextDiffStreak)
+
         val prevAvgTime = currentDiffStats.averageTimeSeconds
         val isBelowAvgTime = prevAvgTime != null && cleanElapsed < prevAvgTime
         val isNewBestTime = currentDiffStats.bestTimeSeconds != null && cleanElapsed < currentDiffStats.bestTimeSeconds
@@ -91,7 +88,6 @@ object XpCalculator {
         val newTotalXp = profile.totalXp + xpEarned
         val newProgress = calculateLevelProgress(newTotalXp)
 
-        val nextDiffStreak = currentDiffStats.currentStreak + 1
         val updatedDiffStats = DifficultyStats(
             gamesPlayed = currentDiffStats.gamesPlayed + 1,
             gamesWon = currentDiffStats.gamesWon + 1,
@@ -109,10 +105,13 @@ object XpCalculator {
             put(difficulty, updatedDiffStats)
         }
 
+        val maxCurrentStreak = updatedMap.values.maxOfOrNull { it.currentStreak } ?: 0
+        val maxBestStreak = maxOf(profile.globalBestStreak, updatedDiffStats.bestStreak)
+
         val updatedProfile = profile.copy(
             totalXp = newTotalXp,
-            globalCurrentStreak = newGlobalStreak,
-            globalBestStreak = newGlobalBestStreak,
+            globalCurrentStreak = maxCurrentStreak,
+            globalBestStreak = maxBestStreak,
             totalGamesPlayed = profile.totalGamesPlayed + 1,
             totalGamesWon = profile.totalGamesWon + 1,
             totalTimeSeconds = updatedMap.values.sumOf { it.trackedTotalTimeSeconds },
@@ -123,7 +122,7 @@ object XpCalculator {
         val award = XpAward(
             difficulty = difficulty,
             baseXp = difficulty.baseXp,
-            newStreak = newGlobalStreak,
+            newStreak = nextDiffStreak,
             streakMultiplier = multiplier,
             totalXpEarned = xpEarned,
             previousLevel = previousProgress.level,
@@ -156,8 +155,9 @@ object XpCalculator {
         val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
             put(difficulty, updatedDiffStats)
         }
+        val remainingMaxStreak = updatedMap.values.maxOfOrNull { it.currentStreak } ?: 0
         return profile.copy(
-            globalCurrentStreak = 0,
+            globalCurrentStreak = remainingMaxStreak,
             totalGamesPlayed = profile.totalGamesPlayed + 1,
             totalTimeSeconds = updatedMap.values.sumOf { it.trackedTotalTimeSeconds },
             timedGamesCount = updatedMap.values.sumOf { it.timedGamesCount },

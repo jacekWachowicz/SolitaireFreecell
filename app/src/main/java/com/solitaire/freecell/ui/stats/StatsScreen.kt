@@ -230,24 +230,28 @@ fun StatsScreen(
                             .minOrNull()
                         val highestScore = Difficulty.entries
                             .maxOf { profile.statsFor(it).highestScore }
-                        val multiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
+                        val maxCurrentStreak = Difficulty.entries.maxOf { profile.statsFor(it).currentStreak }
+                        val maxBestStreak = maxOf(
+                            profile.globalBestStreak,
+                            Difficulty.entries.maxOf { profile.statsFor(it).bestStreak },
+                        )
 
                         StatsGrid(
                             gamesPlayed = profile.totalGamesPlayed,
                             gamesWon = profile.totalGamesWon,
                             winRate = profile.overallWinRatePercent,
-                            currentStreak = profile.globalCurrentStreak,
-                            bestStreak = profile.globalBestStreak,
+                            currentStreak = maxCurrentStreak,
+                            bestStreak = maxBestStreak,
                             bestTime = bestTime,
                             fewestMoves = fewestMoves,
                             highestScore = highestScore,
-                            multiplierLabel = "${formatMultiplier(multiplier)} XP",
+                            multiplierLabel = "—",
                             averageTime = profile.overallAverageTimeSeconds,
                             totalTime = profile.overallTotalTimeSeconds,
                         )
                     } else {
                         val stats = profile.statsFor(diff)
-                        val multiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
+                        val multiplier = XpCalculator.streakMultiplier(stats.currentStreak)
                         StatsGrid(
                             gamesPlayed = stats.gamesPlayed,
                             gamesWon = stats.gamesWon,

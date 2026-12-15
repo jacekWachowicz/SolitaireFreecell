@@ -57,7 +57,7 @@
     <string name="level_min_label">Poziom %d+</string>
     <string name="xp_for_level_step">+%d XP do nast.</string>
     <string name="xp_total_threshold">od %d XP</string>
-    <string name="level_xp_formula_hint">Każdy kolejny poziom wymaga o 50 XP więcej niż poprzedni.</string>
+    <string name="level_xp_formula_hint">Poziomy można nabijać bez końca — każdy kolejny wymaga o 50 XP więcej niż poprzedni.</string>
 
     <!-- Game HUD & Actions -->
     <string name="score_label">Wynik</string>
