@@ -29,11 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,10 +106,15 @@ fun LevelsRoadmapDialog(
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = colors.surfaceContainer,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .rankPillFrame(
+                                        tier = levelProgress.tier,
+                                        cornerRadius = 16.dp,
+                                    ),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
@@ -223,10 +223,15 @@ fun LevelsRoadmapDialog(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = colors.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .rankPillFrame(
+                                tier = levelProgress.tier,
+                                cornerRadius = 18.dp,
+                            ),
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             LevelBadge(level = levelProgress.level, tier = levelProgress.tier)
@@ -322,7 +327,9 @@ private fun RanksTabContent(
     val tiers = PlayerTier.entries
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(top = 6.dp, bottom = 16.dp, start = 4.dp, end = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tiers.forEachIndexed { idx, tier ->
@@ -335,48 +342,39 @@ private fun RanksTabContent(
             val thresholdXp = XpCalculator.totalXpForLevel(tier.minLevel)
             val isCurrent = tier == levelProgress.tier
             val isUnlocked = levelProgress.level >= tier.minLevel
-            val tierColor = tier.color()
 
             val cardColor = when {
                 isCurrent -> colors.primaryContainer.copy(alpha = 0.45f)
                 isUnlocked -> colors.surfaceContainer
                 else -> colors.surfaceContainerLow
             }
-            val border = if (isCurrent) {
-                BorderStroke(1.5.dp, colors.primary)
-            } else {
-                BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
-            }
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = cardColor,
-                border = border,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rankPillFrame(
+                        tier = tier,
+                        cornerRadius = 16.dp,
+                        unlocked = isUnlocked,
+                        emphasized = isCurrent,
+                    ),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(tierColor.copy(alpha = if (isUnlocked) 1f else 0.35f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isUnlocked && !isCurrent) Icons.Rounded.Check else Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
+                        RankTierBadgeIcon(
+                            tier = tier,
+                            unlocked = isUnlocked,
+                            isCurrent = isCurrent,
+                        )
 
                         Spacer(modifier = Modifier.width(10.dp))
 

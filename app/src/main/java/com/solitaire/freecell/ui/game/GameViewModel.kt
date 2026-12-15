@@ -126,6 +126,7 @@ class GameViewModel(
         }
         viewModelScope.launch {
             storage.settingsFlow.collect { settings ->
+                soundManager.enabled = settings.soundEnabled
                 _uiState.update { it.copy(settings = settings) }
             }
         }
@@ -337,6 +338,13 @@ class GameViewModel(
     fun updateHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             storage.updateSettings { it.copy(hapticsEnabled = enabled) }
+        }
+    }
+
+    fun updateSoundEnabled(enabled: Boolean) {
+        soundManager.enabled = enabled
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(soundEnabled = enabled) }
         }
     }
 
@@ -691,7 +699,6 @@ class GameViewModel(
         if (FreeCellRules.canMove(game, selected.from, selected.cardIndex, target)) {
             commitPlayerMove(selected.from, selected.cardIndex, target, emitAnimation = true)
         } else {
-            soundManager.playInvalid()
             _uiState.update { it.copy(selected = null) }
         }
     }
@@ -710,7 +717,6 @@ class GameViewModel(
             commitPlayerMove(from, cardIndex, to, emitAnimation = false)
             return true
         }
-        soundManager.playInvalid()
         _uiState.update { it.copy(selected = null) }
         return false
     }
@@ -734,12 +740,6 @@ class GameViewModel(
         val applied = FreeCellRules.applyMove(prevGame, from, cardIndex, to, isAutoMove = false) ?: return
         val nextGame = applied.first
         val move = applied.second
-
-        if (to is CardLocation.Foundation) {
-            soundManager.playFoundation()
-        } else {
-            soundManager.playCardMove()
-        }
 
         val updatedUndoStack = (current.undoStack + prevGame)
             .takeLast(SavedGameSession.MAX_SAVED_UNDO_HISTORY)
@@ -812,7 +812,6 @@ class GameViewModel(
                 ) ?: break
 
                 val nextGame = applied.first
-                soundManager.playFoundation()
 
                 val animBatch = MoveAnimationBatch(
                     id = ++animationCounter,
@@ -879,7 +878,6 @@ class GameViewModel(
                 ) ?: break
 
                 val nextGame = applied.first
-                soundManager.playFoundation()
                 val animBatch = MoveAnimationBatch(
                     id = ++animationCounter,
                     events = listOf(
@@ -999,7 +997,6 @@ class GameViewModel(
         } else {
             null
         }
-        soundManager.playUndo()
 
         _uiState.update {
             it.copy(
@@ -1119,11 +1116,6 @@ class GameViewModel(
                 ) ?: break
 
                 val nextGame = applied.first
-                if (move.to is CardLocation.Foundation) {
-                    soundManager.playFoundation()
-                } else {
-                    soundManager.playCardMove()
-                }
 
                 val animBatch = MoveAnimationBatch(
                     id = ++animationCounter,

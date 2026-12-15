@@ -441,6 +441,7 @@ class MainActivity : ComponentActivity() {
                             onDoubleTapSmartMoveChanged = viewModel::updateDoubleTapSmartMove,
                             onShowTimerAndScoreChanged = viewModel::updateShowTimerAndScore,
                             onHapticsChanged = viewModel::updateHapticsEnabled,
+                            onSoundEnabledChanged = viewModel::updateSoundEnabled,
                             onDebugOptionsChanged = viewModel::updateDebugOptionsEnabled,
                             onAdjustDebugXp = viewModel::adjustDebugXp,
                             onResetDebugXp = viewModel::resetDebugXp,

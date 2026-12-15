@@ -129,6 +129,8 @@
     <string name="settings_show_timer_score">Show timer &amp; score</string>
     <string name="settings_haptics">Haptic feedback</string>
     <string name="settings_haptics_desc">Subtle vibrations on card drags, buttons, and shuffling (off in Battery Saver)</string>
+    <string name="settings_sound">Victory sound</string>
+    <string name="settings_sound_desc">Play a celebratory chime when winning a deal</string>
     <string name="zen_mode">Zen Mode</string>
     <string name="zen_mode_desc">Hide timer, score, and menus while playing</string>
     <string name="exit_zen_mode">Exit Zen Mode</string>

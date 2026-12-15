@@ -77,6 +77,7 @@ import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.expressivePress
+import com.solitaire.freecell.ui.components.rankPillFrame
 import com.solitaire.freecell.ui.components.formatMultiplier
 import com.solitaire.freecell.ui.home.accentColor
 import com.solitaire.freecell.ui.home.difficultyName
@@ -334,20 +335,33 @@ fun VictoryDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .rankPillFrame(
+                            tier = displayedProgress.tier,
+                            cornerRadius = 20.dp,
+                        ),
                 ) {
-                    LevelBadge(
-                        level = displayedProgress.level,
-                        tier = displayedProgress.tier,
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    XpProgressBar(
-                        progress = displayedProgress,
-                        animatedFraction = barProgress.value,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LevelBadge(
+                            level = displayedProgress.level,
+                            tier = displayedProgress.tier,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        XpProgressBar(
+                            progress = displayedProgress,
+                            animatedFraction = barProgress.value,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
