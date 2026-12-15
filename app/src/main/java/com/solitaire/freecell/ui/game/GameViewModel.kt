@@ -126,6 +126,7 @@ class GameViewModel(
         }
         viewModelScope.launch {
             storage.settingsFlow.collect { settings ->
+                soundManager.enabled = settings.soundEnabled
                 _uiState.update { it.copy(settings = settings) }
             }
         }
@@ -337,6 +338,16 @@ class GameViewModel(
     fun updateHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             storage.updateSettings { it.copy(hapticsEnabled = enabled) }
+        }
+    }
+
+    fun updateSoundEnabled(enabled: Boolean) {
+        soundManager.enabled = enabled
+        if (enabled) {
+            soundManager.playCardMove()
+        }
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(soundEnabled = enabled) }
         }
     }
 
@@ -735,10 +746,10 @@ class GameViewModel(
         val nextGame = applied.first
         val move = applied.second
 
-        if (to is CardLocation.Foundation) {
-            soundManager.playFoundation()
-        } else {
-            soundManager.playCardMove()
+        when {
+            hapticEffect == MoveHapticEffect.DOUBLE_TAP_MOVE -> soundManager.playSmartMove()
+            to is CardLocation.Foundation -> soundManager.playFoundation()
+            else -> soundManager.playCardMove()
         }
 
         val updatedUndoStack = (current.undoStack + prevGame)

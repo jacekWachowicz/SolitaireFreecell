@@ -29,11 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -335,7 +330,6 @@ private fun RanksTabContent(
             val thresholdXp = XpCalculator.totalXpForLevel(tier.minLevel)
             val isCurrent = tier == levelProgress.tier
             val isUnlocked = levelProgress.level >= tier.minLevel
-            val tierColor = tier.color()
 
             val cardColor = when {
                 isCurrent -> colors.primaryContainer.copy(alpha = 0.45f)
@@ -363,20 +357,11 @@ private fun RanksTabContent(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(tierColor.copy(alpha = if (isUnlocked) 1f else 0.35f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isUnlocked && !isCurrent) Icons.Rounded.Check else Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
+                        RankTierBadgeIcon(
+                            tier = tier,
+                            unlocked = isUnlocked,
+                            isCurrent = isCurrent,
+                        )
 
                         Spacer(modifier = Modifier.width(10.dp))
 

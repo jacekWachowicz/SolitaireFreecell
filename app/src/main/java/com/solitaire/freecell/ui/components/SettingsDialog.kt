@@ -98,6 +98,7 @@ fun SettingsDialog(
     onDoubleTapSmartMoveChanged: (Boolean) -> Unit,
     onShowTimerAndScoreChanged: (Boolean) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
+    onSoundEnabledChanged: (Boolean) -> Unit = {},
     onDebugOptionsChanged: (Boolean) -> Unit = {},
     onAdjustDebugXp: (Long) -> Unit = {},
     onResetDebugXp: () -> Unit = {},
@@ -365,6 +366,15 @@ fun SettingsDialog(
                     checked = settings.hapticsEnabled,
                     onCheckedChange = onHapticsChanged,
                     isHapticsMasterToggle = true,
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                SettingToggleRow(
+                    title = appString(R.string.settings_sound),
+                    subtitle = appString(R.string.settings_sound_desc),
+                    checked = settings.soundEnabled,
+                    onCheckedChange = onSoundEnabledChanged,
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))

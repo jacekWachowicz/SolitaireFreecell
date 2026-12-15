@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -55,6 +56,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solitaire.freecell.data.LocalSolitaireSound
 import com.solitaire.freecell.ui.components.ProvideSolitaireHaptics
 import com.solitaire.freecell.ui.components.SettingsDialog
 import com.solitaire.freecell.ui.components.TutorialDialog
@@ -254,6 +256,9 @@ class MainActivity : ComponentActivity() {
                         hapticsEnabled = uiState.settings.hapticsEnabled,
                         isPowerSave = isPowerSave,
                     ) {
+                        CompositionLocalProvider(
+                            LocalSolitaireSound provides (application as FreeCellApplication).container.soundManager,
+                        ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -441,6 +446,7 @@ class MainActivity : ComponentActivity() {
                             onDoubleTapSmartMoveChanged = viewModel::updateDoubleTapSmartMove,
                             onShowTimerAndScoreChanged = viewModel::updateShowTimerAndScore,
                             onHapticsChanged = viewModel::updateHapticsEnabled,
+                            onSoundEnabledChanged = viewModel::updateSoundEnabled,
                             onDebugOptionsChanged = viewModel::updateDebugOptionsEnabled,
                             onAdjustDebugXp = viewModel::adjustDebugXp,
                             onResetDebugXp = viewModel::resetDebugXp,
@@ -452,6 +458,7 @@ class MainActivity : ComponentActivity() {
                     if (uiState.showTutorialDialog) {
                         TutorialDialog(onDismiss = viewModel::closeTutorial)
                     }
+                        }
                     }
                 }
             }

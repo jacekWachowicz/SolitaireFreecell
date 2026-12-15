@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.solitaire.freecell.data.LocalSolitaireSound
 import com.solitaire.freecell.domain.engine.DealGenerator
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
@@ -174,6 +175,7 @@ fun BoardShuffleLayer(
     val latestIsLandscape by rememberUpdatedState(isLandscape)
     val latestOnSettleFinished by rememberUpdatedState(onSettleFinished)
     val latestHaptics by rememberUpdatedState(LocalSolitaireHaptics.current)
+    val latestSound by rememberUpdatedState(LocalSolitaireSound.current)
 
     val unshuffledSlots = remember(
         shuffleGenerationId,
@@ -316,6 +318,7 @@ fun BoardShuffleLayer(
                                 if (step != lastRiffleStep) {
                                     lastRiffleStep = step
                                     latestHaptics?.shuffleTick()
+                                    latestSound?.playShuffleTick()
                                 }
                             }
                         }
@@ -367,6 +370,7 @@ fun BoardShuffleLayer(
             val dealTicksJob = launch {
                 repeat(4) {
                     latestHaptics?.shuffleTick()
+                    latestSound?.playShuffleTick()
                     delay(60L)
                 }
             }
