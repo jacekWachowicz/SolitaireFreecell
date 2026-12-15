@@ -1,6 +1,6 @@
 # FreeCell Solitaire (Android)
 
-Modern **FreeCell Solitaire** for Android, built with Kotlin and Jetpack Compose in a **Material 3 Expressive** aesthetic featuring dynamic Material You theming, fluid physics-driven card animations, synthesized sound & haptic feedback, native Predictive Back gestures, and an infinite progression system modeled after classic solitaire.
+Modern open-source **FreeCell Solitaire** for Android, built with Kotlin and Jetpack Compose in a **Material 3 Expressive** aesthetic featuring dynamic Material You theming, fluid physics-driven card animations, synthesized sound & haptic feedback, native Predictive Back gestures, and an infinite progression system modeled after classic solitaire.
 
 <p align="center">
   <img src="docs/screenshot_startpage.png" width="300" alt="FreeCell Solitaire start page screenshot" />
