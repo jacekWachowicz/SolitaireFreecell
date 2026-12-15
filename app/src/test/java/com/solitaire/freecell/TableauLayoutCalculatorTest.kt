@@ -1,8 +1,6 @@
 package com.solitaire.freecell
 
-import com.solitaire.freecell.domain.model.Card
-import com.solitaire.freecell.domain.model.Rank
-import com.solitaire.freecell.domain.model.Suit
+import com.solitaire.freecell.ui.components.CARD_ASPECT_RATIO
 import com.solitaire.freecell.ui.game.TableauLayoutCalculator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -10,87 +8,71 @@ import org.junit.Test
 
 class TableauLayoutCalculatorTest {
 
-    private fun card(rank: Rank, suit: Suit) = Card(suit, rank)
-
     @Test
-    fun uniformStepUsedWhenAmpleVerticalSpaceAvailable() {
-        val col = listOf(
-            card(Rank.KING, Suit.SPADES),
-            card(Rank.QUEEN, Suit.HEARTS),
-            card(Rank.JACK, Suit.CLUBS),
-            card(Rank.TEN, Suit.DIAMONDS),
+    fun landscapeBoardShrinksAsMaxColumnGrowsAndFitsWithFullReadableStep() {
+        val widthDp = 820f
+        val heightDp = 330f
+        val w7 = TableauLayoutCalculator.computeLandscapeCardWidthDp(
+            maxWidthDp = widthDp,
+            maxHeightDp = heightDp,
+            maxColumnCards = 7,
+            aspectRatio = CARD_ASPECT_RATIO,
         )
-        val layout = TableauLayoutCalculator.computeColumnLayout(
-            cards = col,
-            cardHeightDp = 70f,
-            availableHeightDp = 240f,
-            isLandscape = true,
-            isExpanded = false,
+        val w11 = TableauLayoutCalculator.computeLandscapeCardWidthDp(
+            maxWidthDp = widthDp,
+            maxHeightDp = heightDp,
+            maxColumnCards = 11,
+            aspectRatio = CARD_ASPECT_RATIO,
         )
-        val idealStep = TableauLayoutCalculator.idealStepDp(70f, isLandscape = true)
-        assertTrue(layout.compressedIndices.isEmpty())
-        assertEquals(4, layout.offsetsDp.size)
-        for (i in 0 until 3) {
-            assertEquals(idealStep, layout.offsetsDp[i + 1] - layout.offsetsDp[i], 0.01f)
+        val w14 = TableauLayoutCalculator.computeLandscapeCardWidthDp(
+            maxWidthDp = widthDp,
+            maxHeightDp = heightDp,
+            maxColumnCards = 14,
+            aspectRatio = CARD_ASPECT_RATIO,
+        )
+
+        assertTrue("11-card column should shrink board below 7-card column", w11 < w7)
+        assertTrue("14-card column should shrink board below 11-card column", w14 < w11)
+
+        for ((k, cardW) in listOf(7 to w7, 11 to w11, 14 to w14)) {
+            val cardH = cardW / CARD_ASPECT_RATIO
+            val availableTableauH = heightDp - cardH - 8f
+            val step = TableauLayoutCalculator.computeTableauStepDp(
+                columnSize = k,
+                cardHeightDp = cardH,
+                availableHeightDp = availableTableauH,
+                isLandscape = true,
+            )
+            assertEquals(
+                "Step for $k cards should keep full LANDSCAPE_OVERLAP_RATIO readability",
+                cardH * TableauLayoutCalculator.LANDSCAPE_OVERLAP_RATIO,
+                step,
+                0.05f,
+            )
+            val columnBottom = cardH + (k - 1) * step
+            assertTrue(
+                "Total height for $k cards ($columnBottom) must fit inside availableTableauH ($availableTableauH)",
+                columnBottom <= availableTableauH + 0.1f,
+            )
         }
     }
 
     @Test
-    fun landscapeTightColumnCompressesInteriorSortedRunAndExpandsOnTap() {
-        // 5-7-2-K-5-J + sorted alternating run 10-9-8-7-6
-        val col = listOf(
-            card(Rank.FIVE, Suit.SPADES),   // 0
-            card(Rank.SEVEN, Suit.HEARTS),  // 1
-            card(Rank.TWO, Suit.SPADES),    // 2
-            card(Rank.KING, Suit.CLUBS),    // 3
-            card(Rank.FIVE, Suit.DIAMONDS), // 4
-            card(Rank.JACK, Suit.SPADES),   // 5 (top anchor of sorted run J-10-9-8-7-6)
-            card(Rank.TEN, Suit.HEARTS),    // 6 (interior sorted)
-            card(Rank.NINE, Suit.CLUBS),    // 7 (interior sorted)
-            card(Rank.EIGHT, Suit.DIAMONDS),// 8 (interior sorted)
-            card(Rank.SEVEN, Suit.SPADES),  // 9 (interior sorted)
-            card(Rank.SIX, Suit.HEARTS),    // 10 (bottom playable card)
+    fun landscapeBoardExpandsBackWhenColumnsBecomeShorter() {
+        val widthDp = 820f
+        val heightDp = 340f
+        val w13 = TableauLayoutCalculator.computeLandscapeCardWidthDp(
+            maxWidthDp = widthDp,
+            maxHeightDp = heightDp,
+            maxColumnCards = 13,
+            aspectRatio = CARD_ASPECT_RATIO,
         )
-        val cardHeight = 68f
-        val availableHeight = 235f
-        val idealStep = TableauLayoutCalculator.idealStepDp(cardHeight, isLandscape = true)
-
-        val normal = TableauLayoutCalculator.computeColumnLayout(
-            cards = col,
-            cardHeightDp = cardHeight,
-            availableHeightDp = availableHeight,
-            isLandscape = true,
-            isExpanded = false,
+        val w6 = TableauLayoutCalculator.computeLandscapeCardWidthDp(
+            maxWidthDp = widthDp,
+            maxHeightDp = heightDp,
+            maxColumnCards = 6,
+            aspectRatio = CARD_ASPECT_RATIO,
         )
-        assertEquals(setOf(6, 7, 8, 9), normal.compressedIndices)
-        // Unsorted cards + Jack remain readable while sorted interior compresses
-        for (i in 0..5) {
-            val step = normal.offsetsDp[i + 1] - normal.offsetsDp[i]
-            assertEquals("Card $i should retain ideal step", idealStep, step, 0.01f)
-        }
-        val compressedStep = normal.offsetsDp[7] - normal.offsetsDp[6]
-        assertTrue("Sorted interior cards should compress", compressedStep < idealStep - 1.5f)
-        assertTrue(
-            "Column must fit inside available height",
-            normal.offsetsDp.last() + cardHeight <= availableHeight + 0.1f,
-        )
-
-        // Tap-to-expand: interior sorted cards expand to full readable step, cards above compress
-        val expanded = TableauLayoutCalculator.computeColumnLayout(
-            cards = col,
-            cardHeightDp = cardHeight,
-            availableHeightDp = availableHeight,
-            isLandscape = true,
-            isExpanded = true,
-        )
-        assertEquals(setOf(0, 1, 2, 3, 4, 5), expanded.compressedIndices)
-        for (i in 6..9) {
-            val step = expanded.offsetsDp[i + 1] - expanded.offsetsDp[i]
-            assertEquals("Expanded card $i should have full readable step", idealStep, step, 0.01f)
-        }
-        assertTrue(
-            "Expanded column must still fit inside available height",
-            expanded.offsetsDp.last() + cardHeight <= availableHeight + 0.1f,
-        )
+        assertTrue("Board should enlarge again when max column drops from 13 to 6", w6 > w13)
     }
 }

@@ -49,16 +49,15 @@ internal fun computeCardSlotsPx(
     val result = HashMap<Int, Pair<Offset, Float>>(52)
     tableau.forEachIndexed { colIdx, colCards ->
         val colX = colIdx * (cardWidthPx + colGapPx)
-        val layout = TableauLayoutCalculator.computeColumnLayout(
-            cards = colCards,
+        val stepDp = TableauLayoutCalculator.computeTableauStepDp(
+            columnSize = colCards.size,
             cardHeightDp = cardHeight.value,
             availableHeightDp = availableTableauHeight.value,
             isLandscape = isLandscape,
-            isExpanded = false,
-        )
+        ).dp
+        val stepPx = with(density) { stepDp.toPx() }
         colCards.forEachIndexed { rowIdx, card ->
-            val yDp = layout.offsetsDp.getOrElse(rowIdx) { 0f }
-            val y = with(density) { yDp.dp.toPx() }
+            val y = rowIdx * stepPx
             val z = rowIdx.toFloat() + colIdx * 0.01f
             result[card.id] = Offset(colX, y) to z
         }

@@ -241,7 +241,7 @@ fun PlayingCardView(
         val rankFontSize = if (accessibleLarge) {
             (widthPx * 0.345f / density.density).coerceIn(13f, 27f).sp
         } else {
-            (widthPx * 0.255f / density.density).coerceIn(10.5f, 20f).sp
+            (widthPx * 0.255f / density.density).coerceIn(8.5f, 20f).sp
         }
         val headerEmojiSize = (rankFontSize.value * 0.88f).sp
 
@@ -249,7 +249,10 @@ fun PlayingCardView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (accessibleLarge) 3.dp else 4.5.dp, vertical = 3.dp)
+                .padding(
+                    horizontal = if (accessibleLarge || cardWidth < 44.dp) 3.dp else 4.5.dp,
+                    vertical = if (cardWidth < 44.dp) 2.dp else 3.dp,
+                )
                 .align(Alignment.TopCenter),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
