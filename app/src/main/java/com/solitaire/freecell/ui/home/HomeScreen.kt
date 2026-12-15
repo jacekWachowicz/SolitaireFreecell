@@ -121,8 +121,6 @@ fun HomeScreen(
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val haptics = LocalSolitaireHaptics.current
-    val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
-    val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
     var homeRootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var showLevelsDialog by remember { mutableStateOf(false) }
 
@@ -260,15 +258,21 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 XpProgressBar(progress = levelProgress)
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    StreakPill(
-                                        streak = profile.globalCurrentStreak,
-                                        multiplier = currentMultiplier,
+                                    Text(
+                                        text = appString(
+                                            R.string.wins_summary,
+                                            profile.totalGamesWon,
+                                            profile.overallWinRatePercent,
+                                        ),
+                                        color = colors.onSurfaceVariant,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
                                     )
                                     Text(
                                         text = appString(R.string.total_xp_label, profile.totalXp),
@@ -380,7 +384,6 @@ fun HomeScreen(
                                 DifficultyCard(
                                     difficulty = diff,
                                     profile = profile,
-                                    nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
                                     onClick = {
                                         haptics?.actionClick()
@@ -403,7 +406,6 @@ fun HomeScreen(
                                 DifficultyCard(
                                     difficulty = Difficulty.EASY,
                                     profile = profile,
-                                    nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
                                     onClick = {
                                         haptics?.actionClick()
@@ -416,7 +418,6 @@ fun HomeScreen(
                                 DifficultyCard(
                                     difficulty = Difficulty.MEDIUM,
                                     profile = profile,
-                                    nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
                                     onClick = {
                                         haptics?.actionClick()
@@ -436,7 +437,6 @@ fun HomeScreen(
                                 DifficultyCard(
                                     difficulty = Difficulty.HARD,
                                     profile = profile,
-                                    nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
                                     onClick = {
                                         haptics?.actionClick()
@@ -449,7 +449,6 @@ fun HomeScreen(
                                 DifficultyCard(
                                     difficulty = Difficulty.EXPERT,
                                     profile = profile,
-                                    nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
                                     onClick = {
                                         haptics?.actionClick()
@@ -551,7 +550,6 @@ private fun HomeUtilityButtons(
 private fun DifficultyCard(
     difficulty: Difficulty,
     profile: PlayerProfile,
-    nextMultiplier: Double,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -572,7 +570,10 @@ private fun DifficultyCard(
     )
     val accent = difficulty.accentColor()
     val stats = profile.statsFor(difficulty)
-    val potentialXp = XpCalculator.calculateXpEarned(difficulty, profile.globalCurrentStreak + 1)
+    val currentStreak = stats.currentStreak
+    val currentMultiplier = XpCalculator.streakMultiplier(currentStreak)
+    val nextMultiplier = XpCalculator.streakMultiplier(currentStreak + 1)
+    val potentialXp = XpCalculator.calculateXpEarned(difficulty, currentStreak + 1)
 
     val cardBgTop = lerp(colors.surfaceContainerLow, accent, if (isDark) 0.46f else 0.34f)
     val cardBgBottom = lerp(colors.surfaceContainerLow, accent, if (isDark) 0.28f else 0.20f)
@@ -670,8 +671,12 @@ private fun DifficultyCard(
 
             Column(
                 modifier = Modifier.padding(top = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                StreakPill(
+                    streak = currentStreak,
+                    multiplier = currentMultiplier,
+                )
                 Text(
                     text = appString(R.string.wins_summary, stats.gamesWon, stats.winRatePercent),
                     color = secondaryTextTint,

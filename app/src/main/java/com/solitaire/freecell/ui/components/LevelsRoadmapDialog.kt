@@ -468,7 +468,7 @@ private fun LevelsTabContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val maxLevel = maxOf(55, levelProgress.level + 10)
+    val maxLevel = maxOf(110, levelProgress.level + 20)
     val levels = remember(maxLevel) { (1..maxLevel).toList() }
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = (levelProgress.level - 2).coerceAtLeast(0),

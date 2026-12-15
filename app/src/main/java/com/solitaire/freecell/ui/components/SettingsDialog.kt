@@ -2,6 +2,7 @@ package com.solitaire.freecell.ui.components
 
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -96,18 +97,21 @@ fun SettingsDialog(
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val versionName = remember(context) {
+    val versionDisplay = remember(context) {
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.packageManager.getPackageInfo(
                     context.packageName,
                     PackageManager.PackageInfoFlags.of(0),
-                ).versionName
+                )
             } else {
                 @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                context.packageManager.getPackageInfo(context.packageName, 0)
             }
-        }.getOrNull() ?: "1.0.0"
+            val name = info.versionName ?: "1.1.0"
+            val buildCode = PackageInfoCompat.getLongVersionCode(info)
+            "$name ($buildCode)"
+        }.getOrNull() ?: "1.1.0 (2)"
     }
 
     val configuration = LocalConfiguration.current
@@ -457,7 +461,7 @@ fun SettingsDialog(
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                                 Text(
-                                    text = appString(R.string.about_version_label, versionName),
+                                    text = appString(R.string.about_version_label, versionDisplay),
                                     color = colors.primary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,

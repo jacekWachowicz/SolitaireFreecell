@@ -74,6 +74,7 @@ import com.solitaire.freecell.domain.model.XpAward
 import com.solitaire.freecell.ui.components.ExpressiveModalDialog
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
+import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.expressivePress
 import com.solitaire.freecell.ui.components.formatMultiplier
@@ -751,7 +752,9 @@ fun NewGameDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Difficulty.entries.forEach { diff ->
-                    val xp = XpCalculator.calculateXpEarned(diff, profile.globalCurrentStreak + 1)
+                    val diffStreak = profile.statsFor(diff).currentStreak
+                    val diffMultiplier = XpCalculator.streakMultiplier(diffStreak)
+                    val xp = XpCalculator.calculateXpEarned(diff, diffStreak + 1)
                     val accent = diff.accentColor()
                     val rowBgStart = lerp(colors.surfaceContainer, accent, if (isDark) 0.44f else 0.30f)
                     val rowBgEnd = lerp(colors.surfaceContainer, accent, if (isDark) 0.26f else 0.16f)
@@ -789,36 +792,51 @@ fun NewGameDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    repeat(diff.stars) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Star,
-                                            contentDescription = null,
-                                            tint = starTint,
-                                            modifier = Modifier.size(14.dp),
-                                        )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        repeat(diff.stars) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Star,
+                                                contentDescription = null,
+                                                tint = starTint,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = difficultyName(diff),
+                                        color = colors.onSurface,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = difficultyName(diff),
-                                    color = colors.onSurface,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                if (diffStreak > 0) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    StreakPill(
+                                        streak = diffStreak,
+                                        multiplier = diffMultiplier,
+                                    )
+                                }
                             }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(xpBadgeBg)
-                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                             ) {
                                 Text(
                                     text = appString(R.string.xp_with_streak_label, xp),
                                     color = xpBadgeText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }

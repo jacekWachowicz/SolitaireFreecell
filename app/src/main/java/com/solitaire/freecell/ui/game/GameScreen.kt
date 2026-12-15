@@ -518,8 +518,6 @@ fun GameScreen(
                             .padding(horizontal = horizontalPad),
                         contentAlignment = Alignment.TopCenter,
                     ) {
-                        val colGap = if (isLandscape) 6.dp else 4.dp
-                        val centerDividerGap = if (isLandscape) 12.dp else 10.dp
                         val accessibleActive = uiState.settings.accessibleCards && !isLandscape
                         useAccessibleCards = accessibleActive
                         val cardAspectRatio = if (accessibleActive) {
@@ -527,18 +525,34 @@ fun GameScreen(
                         } else {
                             CARD_ASPECT_RATIO
                         }
-                        val widthBasedCardWidth = ((maxWidth - colGap * 6 - centerDividerGap) / 8f).coerceAtLeast(24.dp)
-                        val cardWidth = when {
-                            isLandscape -> {
-                                val maxLandscapeCardH = (maxHeight * 0.27f).coerceIn(56.dp, 106.dp)
-                                minOf(widthBasedCardWidth, maxLandscapeCardH * CARD_ASPECT_RATIO)
-                            }
-                            isCompactHeight -> {
-                                val maxSplitCardH = (maxHeight * 0.28f).coerceIn(50.dp, 120.dp)
-                                minOf(widthBasedCardWidth, maxSplitCardH * cardAspectRatio)
-                            }
-                            else -> widthBasedCardWidth
+                        val maxLandscapeColumnCards = if (isShuffleActive) {
+                            7
+                        } else {
+                            (game.tableau.maxOfOrNull { it.size } ?: 1).coerceAtLeast(1)
                         }
+                        val targetLandscapeCardWidth = TableauLayoutCalculator.computeLandscapeCardWidthDp(
+                            maxWidthDp = maxWidth.value,
+                            maxHeightDp = maxHeight.value,
+                            maxColumnCards = maxLandscapeColumnCards,
+                            aspectRatio = CARD_ASPECT_RATIO,
+                            topDividerSpaceDp = 9f,
+                        ).dp
+                        val animatedLandscapeCardWidth by animateDpAsState(
+                            targetValue = targetLandscapeCardWidth,
+                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 420f),
+                            label = "landscapeBoardScale",
+                        )
+                        val cardWidth = when {
+                            isLandscape -> animatedLandscapeCardWidth
+                            isCompactHeight -> {
+                                val widthBased = ((maxWidth - 4.dp * 6 - 10.dp) / 8f).coerceAtLeast(24.dp)
+                                val maxSplitCardH = (maxHeight * 0.28f).coerceIn(50.dp, 120.dp)
+                                minOf(widthBased, maxSplitCardH * cardAspectRatio)
+                            }
+                            else -> ((maxWidth - 4.dp * 6 - 10.dp) / 8f).coerceAtLeast(24.dp)
+                        }
+                        val colGap = if (isLandscape) (cardWidth * 0.10f).coerceIn(3.dp, 6.dp) else 4.dp
+                        val centerDividerGap = if (isLandscape) (cardWidth * 0.20f).coerceIn(6.dp, 12.dp) else 10.dp
                         val cardHeight = cardWidth / cardAspectRatio
                         val boardWidth = cardWidth * 8 + colGap * 6 + centerDividerGap
                         val topDividerSpace = if (isLandscape || isCompactHeight) 8.dp else 14.dp
@@ -771,12 +785,12 @@ fun GameScreen(
                                         val dragForThisColumn = activeDrag?.takeIf { it.from == loc }
                                         val dragStartIndex = dragForThisColumn?.cardIndex ?: Int.MAX_VALUE
 
-                                        val step = computeTableauStepDp(
+                                        val step = TableauLayoutCalculator.computeTableauStepDp(
                                             columnSize = columnCards.size,
-                                            cardHeight = cardHeight,
-                                            availableTableauHeight = availableTableauHeight,
+                                            cardHeightDp = cardHeight.value,
+                                            availableHeightDp = availableTableauHeight.value,
                                             isLandscape = isLandscape,
-                                        )
+                                        ).dp
                                         val stepPx = with(density) { step.toPx() }
                                         tableauColumnStepsPx[colIdx] = stepPx
                                         if (colIdx == 0) lastOverlapStepPx = stepPx
@@ -1313,7 +1327,8 @@ private fun PortraitTopHud(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalSolitaireHaptics.current
-    val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
+    val diffStreak = uiState.profile.statsFor(game.difficulty).currentStreak
+    val multiplier = XpCalculator.streakMultiplier(diffStreak)
 
     Surface(
         shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
@@ -1387,7 +1402,7 @@ private fun PortraitTopHud(
                         compact = true,
                     )
                     StreakPill(
-                        streak = uiState.profile.globalCurrentStreak,
+                        streak = diffStreak,
                         multiplier = multiplier,
                     )
                     val zenInteraction = remember { MutableInteractionSource() }
@@ -1464,7 +1479,8 @@ private fun LandscapeTopHud(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalSolitaireHaptics.current
-    val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
+    val diffStreak = uiState.profile.statsFor(game.difficulty).currentStreak
+    val multiplier = XpCalculator.streakMultiplier(diffStreak)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1521,7 +1537,7 @@ private fun LandscapeTopHud(
                     compact = true,
                 )
                 StreakPill(
-                    streak = uiState.profile.globalCurrentStreak,
+                    streak = diffStreak,
                     multiplier = multiplier,
                 )
             }

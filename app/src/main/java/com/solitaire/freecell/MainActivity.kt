@@ -415,8 +415,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (uiState.pendingStreakResetWarning) {
+                        val abandoningDifficulty = uiState.gameState?.difficulty ?: uiState.savedGamePreview?.state?.difficulty
                         StreakResetConfirmDialog(
-                            currentStreak = uiState.profile.globalCurrentStreak,
+                            currentStreak = abandoningDifficulty?.let { uiState.profile.statsFor(it).currentStreak } ?: 0,
                             onConfirm = viewModel::confirmStreakResetAction,
                             onDismiss = viewModel::dismissStreakResetWarning,
                         )

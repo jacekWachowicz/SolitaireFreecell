@@ -57,7 +57,7 @@
     <string name="level_min_label">Level %d+</string>
     <string name="xp_for_level_step">+%d XP to next</string>
     <string name="xp_total_threshold">%d XP total</string>
-    <string name="level_xp_formula_hint">Each level requires 50 more XP than the previous one.</string>
+    <string name="level_xp_formula_hint">Levels scale infinitely — each level requires 50 more XP than the previous one.</string>
 
     <!-- Game HUD & Actions -->
     <string name="score_label">Score</string>

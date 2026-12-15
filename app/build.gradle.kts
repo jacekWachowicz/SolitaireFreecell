@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val gitCommitCount = providers.exec {
+    commandLine("git", "rev-list", "--count", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { text ->
+    text.trim().toIntOrNull()?.coerceAtLeast(1) ?: 1
+}.getOrElse(1)
+
 android {
     namespace = "com.solitaire.freecell"
     compileSdk = 36
@@ -13,8 +20,8 @@ android {
         applicationId = "com.solitaire.freecell"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = gitCommitCount
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

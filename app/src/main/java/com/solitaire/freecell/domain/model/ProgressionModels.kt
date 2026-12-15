@@ -5,11 +5,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class PlayerTier(val minLevel: Int) {
     BRONZE(1),
-    SILVER(5),
-    GOLD(10),
-    PLATINUM(20),
-    DIAMOND(35),
-    LEGEND(50),
+    SILVER(10),
+    GOLD(25),
+    PLATINUM(45),
+    DIAMOND(70),
+    LEGEND(100),
 }
 
 @Serializable
