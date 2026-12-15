@@ -171,4 +171,15 @@
     <string name="about_version_label">Version %s</string>
     <string name="about_description">Classic FreeCell Solitaire with verified solvable deals, adaptive Material You themes, and XP rank progression.</string>
     <string name="about_github_button">GitHub</string>
+
+    <!-- Debug Options -->
+    <string name="settings_debug_options">Debug options</string>
+    <string name="settings_debug_enable">Enable debug options</string>
+    <string name="settings_debug_enable_desc">Show Solver in the game menu and temporary XP testing tools</string>
+    <string name="settings_debug_xp_title">Temporary XP preview</string>
+    <string name="settings_debug_xp_desc">Temporarily adjust XP to inspect ranks, levels, and stats. Restores automatically on every game.</string>
+    <string name="settings_debug_xp_active">Preview offset: %s XP</string>
+    <string name="settings_debug_xp_restore">Restore real XP</string>
+    <string name="menu_debug_solver">Solver</string>
+    <string name="victory_debug_solver_note">Solved with Debug Solver — not counted in statistics</string>
 </resources>

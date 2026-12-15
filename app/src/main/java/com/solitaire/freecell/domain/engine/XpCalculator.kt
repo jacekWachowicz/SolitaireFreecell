@@ -165,6 +165,26 @@ object XpCalculator {
         )
     }
 
+    /**
+     * Resets ONLY the current win streak for [difficulty] without counting a game played/won.
+     * Used when the user solves an already-started deal with the debug solver.
+     */
+    fun resetDifficultyStreakOnly(
+        profile: PlayerProfile,
+        difficulty: Difficulty,
+    ): PlayerProfile {
+        val currentDiffStats = profile.statsFor(difficulty)
+        if (currentDiffStats.currentStreak == 0) return profile
+        val updatedMap = profile.statsByDifficulty.toMutableMap().apply {
+            put(difficulty, currentDiffStats.copy(currentStreak = 0))
+        }
+        val remainingMaxStreak = updatedMap.values.maxOfOrNull { it.currentStreak } ?: 0
+        return profile.copy(
+            globalCurrentStreak = remainingMaxStreak,
+            statsByDifficulty = updatedMap,
+        )
+    }
+
     fun recordAdditionalPlayTime(
         profile: PlayerProfile,
         difficulty: Difficulty,

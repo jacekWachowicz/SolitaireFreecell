@@ -12,11 +12,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,7 +51,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,9 +80,11 @@ import kotlin.math.roundToInt
 
 private const val GITHUB_REPO_URL = "https://github.com/jacekWachowicz/SolitaireFreecell"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
     settings: AppSettings,
+    debugXpDelta: Long = 0L,
     onLanguageSelected: (AppLanguage) -> Unit,
     onThemeSelected: (String) -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
@@ -91,6 +98,9 @@ fun SettingsDialog(
     onDoubleTapSmartMoveChanged: (Boolean) -> Unit,
     onShowTimerAndScoreChanged: (Boolean) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
+    onDebugOptionsChanged: (Boolean) -> Unit = {},
+    onAdjustDebugXp: (Long) -> Unit = {},
+    onResetDebugXp: () -> Unit = {},
     onOpenTutorial: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -117,6 +127,7 @@ fun SettingsDialog(
     val configuration = LocalConfiguration.current
     val maxDialogHeight = (configuration.screenHeightDp * 0.88f).coerceAtLeast(300f).dp
     val haptics = LocalSolitaireHaptics.current
+    var versionTapCount by remember(settings.debugOptionsEnabled) { mutableIntStateOf(0) }
 
     ExpressiveModalDialog(
         onDismiss = onDismiss,
@@ -407,6 +418,97 @@ fun SettingsDialog(
                     }
                 }
 
+                if (settings.debugOptionsEnabled) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    SectionTitle(appString(R.string.settings_debug_options))
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    SettingToggleRow(
+                        title = appString(R.string.settings_debug_enable),
+                        subtitle = appString(R.string.settings_debug_enable_desc),
+                        checked = settings.debugOptionsEnabled,
+                        onCheckedChange = onDebugOptionsChanged,
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = colors.surfaceContainer,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                text = appString(R.string.settings_debug_xp_title),
+                                color = colors.onSurface,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = appString(R.string.settings_debug_xp_desc),
+                                color = colors.onSurfaceVariant,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                            )
+                            if (debugXpDelta != 0L) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val formattedDelta = if (debugXpDelta > 0L) "+$debugXpDelta" else debugXpDelta.toString()
+                                Text(
+                                    text = appString(R.string.settings_debug_xp_active, formattedDelta),
+                                    color = colors.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                listOf(-5000L to "-5k", -500L to "-500", 500L to "+500", 5000L to "+5k", 50000L to "+50k")
+                                    .forEach { (delta, label) ->
+                                        ExpressiveFilterChip(
+                                            label = "$label XP",
+                                            selected = false,
+                                            onClick = { onAdjustDebugXp(delta) },
+                                            height = 32.dp,
+                                            horizontalPadding = 10.dp,
+                                            fontSizeSp = 11.5f,
+                                        )
+                                    }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val restoreInteraction = remember { MutableInteractionSource() }
+                            OutlinedButton(
+                                onClick = {
+                                    haptics?.selectionTick()
+                                    onResetDebugXp()
+                                },
+                                interactionSource = restoreInteraction,
+                                enabled = debugXpDelta != 0L,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.expressivePress(restoreInteraction, pressedScale = 0.94f),
+                            ) {
+                                Text(
+                                    text = appString(R.string.settings_debug_xp_restore),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = colors.outlineVariant)
                 Spacer(modifier = Modifier.height(14.dp))
@@ -465,6 +567,19 @@ fun SettingsDialog(
                                     color = colors.primary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {
+                                            if (!settings.debugOptionsEnabled) {
+                                                versionTapCount++
+                                                if (versionTapCount >= 7) {
+                                                    versionTapCount = 0
+                                                    onDebugOptionsChanged(true)
+                                                }
+                                            }
+                                        },
+                                    ),
                                 )
                             }
                         }

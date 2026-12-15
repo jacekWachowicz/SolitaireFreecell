@@ -27,4 +27,5 @@ data class AppSettings(
     val homeAnimationsEnabled: Boolean = true,
     val shuffleAnimationsEnabled: Boolean = true,
     val accessibleCards: Boolean = false,
+    val debugOptionsEnabled: Boolean = false,
 )

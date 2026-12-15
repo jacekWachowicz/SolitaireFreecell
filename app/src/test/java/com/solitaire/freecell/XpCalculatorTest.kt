@@ -254,4 +254,22 @@ class XpCalculatorTest {
         assertEquals(0, afterEasyLoss.statsFor(Difficulty.EASY).currentStreak)
         assertEquals(1, afterEasyLoss.statsFor(Difficulty.EXPERT).currentStreak)
     }
+
+    @Test
+    fun resetDifficultyStreakOnlyDoesNotAlterGamesCountOrOtherStreaks() {
+        var profile = PlayerProfile()
+        val (p1, _) = XpCalculator.recordWin(profile, Difficulty.EASY, 50L, 40, 500)
+        val (p2, _) = XpCalculator.recordWin(p1, Difficulty.EASY, 55L, 42, 500)
+        val (p3, _) = XpCalculator.recordWin(p2, Difficulty.HARD, 120L, 80, 600)
+
+        val reset = XpCalculator.resetDifficultyStreakOnly(p3, Difficulty.EASY)
+        assertEquals(0, reset.statsFor(Difficulty.EASY).currentStreak)
+        assertEquals(2, reset.statsFor(Difficulty.EASY).bestStreak)
+        assertEquals(2, reset.statsFor(Difficulty.EASY).gamesPlayed)
+        assertEquals(2, reset.statsFor(Difficulty.EASY).gamesWon)
+        assertEquals(1, reset.statsFor(Difficulty.HARD).currentStreak)
+        assertEquals(p3.totalXp, reset.totalXp)
+        assertEquals(p3.totalGamesPlayed, reset.totalGamesPlayed)
+        assertEquals(p3.totalGamesWon, reset.totalGamesWon)
+    }
 }

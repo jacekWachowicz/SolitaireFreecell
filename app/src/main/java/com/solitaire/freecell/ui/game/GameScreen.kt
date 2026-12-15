@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -186,6 +187,7 @@ fun GameScreen(
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTutorial: () -> Unit,
+    onRunDebugSolver: () -> Unit = {},
 ) {
     val game = uiState.gameState ?: return
     val colors = MaterialTheme.colorScheme
@@ -481,6 +483,7 @@ fun GameScreen(
                                 onNavigateStats = onNavigateStats,
                                 onOpenSettings = onOpenSettings,
                                 onOpenTutorial = onOpenTutorial,
+                                onRunDebugSolver = onRunDebugSolver,
                                 onUndo = onUndo,
                                 onHint = onHint,
                                 onOpenNewGameDialog = onOpenNewGameDialog,
@@ -974,6 +977,10 @@ fun GameScreen(
                                 canHint = !isShuffleActive && !uiState.isAutoCompleting && !game.isWon,
                                 canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting && !isShuffleActive,
                                 showLabels = !isCompactHeight,
+                                showDebugSolver = uiState.settings.debugOptionsEnabled &&
+                                    !isShuffleActive &&
+                                    !uiState.isAutoCompleting &&
+                                    !game.isWon,
                                 menuExpanded = menuExpanded,
                                 onMenuToggle = { menuExpanded = it },
                                 onNewGame = onOpenNewGameDialog,
@@ -983,6 +990,7 @@ fun GameScreen(
                                 onNavigateStats = onNavigateStats,
                                 onOpenSettings = onOpenSettings,
                                 onOpenTutorial = onOpenTutorial,
+                                onRunDebugSolver = onRunDebugSolver,
                             )
                         }
                     }
@@ -1473,6 +1481,7 @@ private fun LandscapeTopHud(
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTutorial: () -> Unit,
+    onRunDebugSolver: () -> Unit,
     onUndo: () -> Unit,
     onHint: () -> Unit,
     onOpenNewGameDialog: () -> Unit,
@@ -1652,11 +1661,16 @@ private fun LandscapeTopHud(
                     }
                     GameOverflowMenu(
                         expanded = menuExpanded,
+                        showDebugSolver = uiState.settings.debugOptionsEnabled &&
+                            !isPreparingBoard &&
+                            !uiState.isAutoCompleting &&
+                            !game.isWon,
                         onDismiss = { onMenuToggle(false) },
                         onNavigateHome = onNavigateHome,
                         onNavigateStats = onNavigateStats,
                         onOpenSettings = onOpenSettings,
                         onOpenTutorial = onOpenTutorial,
+                        onRunDebugSolver = onRunDebugSolver,
                     )
                 }
             }
@@ -1670,6 +1684,7 @@ private fun PortraitBottomBar(
     canHint: Boolean,
     canUndo: Boolean,
     showLabels: Boolean,
+    showDebugSolver: Boolean,
     menuExpanded: Boolean,
     onMenuToggle: (Boolean) -> Unit,
     onNewGame: () -> Unit,
@@ -1679,6 +1694,7 @@ private fun PortraitBottomBar(
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTutorial: () -> Unit,
+    onRunDebugSolver: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -1730,11 +1746,13 @@ private fun PortraitBottomBar(
                 )
                 GameOverflowMenu(
                     expanded = menuExpanded,
+                    showDebugSolver = showDebugSolver,
                     onDismiss = { onMenuToggle(false) },
                     onNavigateHome = onNavigateHome,
                     onNavigateStats = onNavigateStats,
                     onOpenSettings = onOpenSettings,
                     onOpenTutorial = onOpenTutorial,
+                    onRunDebugSolver = onRunDebugSolver,
                 )
             }
         }
@@ -1815,11 +1833,13 @@ private fun BottomActionButton(
 @Composable
 private fun GameOverflowMenu(
     expanded: Boolean,
+    showDebugSolver: Boolean,
     onDismiss: () -> Unit,
     onNavigateHome: () -> Unit,
     onNavigateStats: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTutorial: () -> Unit,
+    onRunDebugSolver: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalSolitaireHaptics.current
@@ -1897,6 +1917,25 @@ private fun GameOverflowMenu(
                 onNavigateHome()
             },
         )
+        if (showDebugSolver) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp), color = colors.outlineVariant)
+            DropdownMenuItem(
+                text = { Text(appString(R.string.menu_debug_solver), fontWeight = FontWeight.SemiBold) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        tint = colors.tertiary,
+                    )
+                },
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                onClick = {
+                    haptics?.selectionTick()
+                    onDismiss()
+                    onRunDebugSolver()
+                },
+            )
+        }
     }
 }
 
