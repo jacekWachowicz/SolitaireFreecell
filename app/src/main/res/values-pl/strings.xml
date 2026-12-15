@@ -129,8 +129,8 @@
     <string name="settings_show_timer_score">Pokazuj czas i wynik</string>
     <string name="settings_haptics">Wibracje (haptyka)</string>
     <string name="settings_haptics_desc">Delikatne wibracje przy przeciąganiu kart, przyciskach i tasowaniu (wyłączone w oszczędzaniu energii)</string>
-    <string name="settings_sound">Efekty dźwiękowe</string>
-    <string name="settings_sound_desc">Dźwięki przesuwania kart, tasowania i wygranej</string>
+    <string name="settings_sound">Dźwięk wygranej</string>
+    <string name="settings_sound_desc">Odtwarzaj fanfarę po wygraniu partii</string>
     <string name="zen_mode">Tryb Zen</string>
     <string name="zen_mode_desc">Ukryj czas, wynik i menu podczas gry</string>
     <string name="exit_zen_mode">Wyjdź z trybu Zen</string>

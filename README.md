@@ -28,8 +28,8 @@ Modern open-source **FreeCell Solitaire** for Android, built with Kotlin and Jet
   - Dynamic whole-board scaling in **landscape** and adaptive layout support in **split-screen** multi-window mode.
 - **Native Predictive Back Gesture**: Smooth edge-aware back previews matching device display corner radii across screens, Zen Mode HUD reveal, and modal pop-up dialogs (Settings, How to Play, Levels & Ranks, Stats dialogs).
 
-### Sound Effects, Haptics & Power Save Awareness
-- **Synthesized `SoundPool` Audio**: Procedural low-latency sound effects for card placement, double-tap smart moves, riffle ticks synchronized to the shuffle animation, foundation notes, undo, invalid moves, and victory chimes — toggleable in Settings.
+### Audio, Haptics & Power Save Awareness
+- **Victory Sound Effect**: Procedural `SoundPool` fanfare chime on deal completion (toggleable in Settings).
 - **Tactile Haptic Feedback**: Differentiated vibrations for card drag, valid drop hover, double-tap smart move, auto-move cascade, shuffle riffle, and UI buttons — toggleable in Settings and automatically throttled alongside decorative animations in Android Power Save Mode.
 
 ### Difficulty Calibration, Progression & Victory Celebrations

@@ -327,7 +327,9 @@ private fun RanksTabContent(
     val tiers = PlayerTier.entries
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(top = 6.dp, bottom = 16.dp, start = 4.dp, end = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tiers.forEachIndexed { idx, tier ->

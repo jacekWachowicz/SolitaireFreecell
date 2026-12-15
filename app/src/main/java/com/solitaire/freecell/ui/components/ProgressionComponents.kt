@@ -574,50 +574,16 @@ fun Modifier.rankPillFrame(
     val alphaScale = if (unlocked) 1f else 0.40f
     val extraStrokeScale = if (emphasized) 1.15f else 1f
 
-    return this
-        .drawBehind {
-            drawRankPillAura(
-                tier = tier,
-                cornerPx = cornerRadius.toPx().coerceAtMost(size.minDimension * 0.5f),
-                alphaScale = alphaScale,
-            )
-        }
-        .drawWithContent {
-            drawContent()
-            drawRankPillBorder(
-                tier = tier,
-                cornerPx = cornerRadius.toPx().coerceAtMost(size.minDimension * 0.5f),
-                shimmerAngleDeg = shimmerAngle,
-                alphaScale = alphaScale,
-                strokeScale = extraStrokeScale,
-            )
-        }
-}
-
-private fun DrawScope.drawRankPillAura(
-    tier: PlayerTier,
-    cornerPx: Float,
-    alphaScale: Float,
-) {
-    val auraColor = when (tier) {
-        PlayerTier.BRONZE -> return
-        PlayerTier.SILVER -> Color(0xFF9AA5B4).copy(alpha = 0.08f * alphaScale)
-        PlayerTier.GOLD -> Color(0xFFFFCA28).copy(alpha = 0.14f * alphaScale)
-        PlayerTier.PLATINUM -> Color(0xFF2EA3D0).copy(alpha = 0.16f * alphaScale)
-        PlayerTier.DIAMOND -> Color(0xFF8C62E6).copy(alpha = 0.20f * alphaScale)
-        PlayerTier.LEGEND -> Color(0xFF17A572).copy(alpha = 0.22f * alphaScale)
+    return this.drawWithContent {
+        drawContent()
+        drawRankPillBorder(
+            tier = tier,
+            cornerPx = cornerRadius.toPx().coerceAtMost(size.minDimension * 0.5f),
+            shimmerAngleDeg = shimmerAngle,
+            alphaScale = alphaScale,
+            strokeScale = extraStrokeScale,
+        )
     }
-    val expandPx = when (tier) {
-        PlayerTier.LEGEND, PlayerTier.DIAMOND -> 3.5.dp.toPx()
-        else -> 2.5.dp.toPx()
-    }
-    drawRoundRect(
-        color = auraColor,
-        topLeft = Offset(-expandPx, -expandPx),
-        size = Size(size.width + expandPx * 2f, size.height + expandPx * 2f),
-        cornerRadius = CornerRadius(cornerPx + expandPx),
-        style = Stroke(width = expandPx * 2f),
-    )
 }
 
 private fun DrawScope.drawRankPillBorder(
