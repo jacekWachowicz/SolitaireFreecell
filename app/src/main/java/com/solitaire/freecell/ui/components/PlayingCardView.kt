@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,7 +67,10 @@ import com.solitaire.freecell.ui.theme.LocalIsDarkTheme
 import com.solitaire.freecell.ui.theme.LocalSolitaireCardPalette
 
 const val CARD_ASPECT_RATIO = 5f / 7f
+const val CARD_ACCESSIBLE_ASPECT_RATIO = 5f / 9f
 val CARD_CORNER_RADIUS: Dp = 6.5.dp
+
+val LocalAccessibleCards = staticCompositionLocalOf { false }
 
 @DrawableRes
 private fun courtDrawableRes(rank: Rank, suit: Suit): Int? = when (rank) {
@@ -122,6 +126,8 @@ fun PlayingCardView(
     isDropTarget: Boolean = false,
     isOnFoundation: Boolean = false,
     isDragging: Boolean = false,
+    accessibleLarge: Boolean = LocalAccessibleCards.current,
+    cardAspectRatio: Float = if (accessibleLarge) CARD_ACCESSIBLE_ASPECT_RATIO else CARD_ASPECT_RATIO,
 ) {
     val palette = LocalSolitaireCardPalette.current
     val isDark = LocalIsDarkTheme.current
@@ -208,7 +214,7 @@ fun PlayingCardView(
 
     BoxWithConstraints(
         modifier = modifier
-            .aspectRatio(CARD_ASPECT_RATIO)
+            .aspectRatio(cardAspectRatio)
             // Single outward golden glow for foundation stacks (never a double stroke)
             .drawBehind {
                 if (useGoldFoundationGlow) {
@@ -232,14 +238,18 @@ fun PlayingCardView(
         val cardWidth = maxWidth
         val cardHeight = maxHeight
         val widthPx = with(density) { cardWidth.toPx() }
-        val rankFontSize = (widthPx * 0.255f / density.density).coerceIn(10.5f, 20f).sp
+        val rankFontSize = if (accessibleLarge) {
+            (widthPx * 0.345f / density.density).coerceIn(13f, 27f).sp
+        } else {
+            (widthPx * 0.255f / density.density).coerceIn(10.5f, 20f).sp
+        }
         val headerEmojiSize = (rankFontSize.value * 0.88f).sp
 
         // Top high-legibility strip: rank label & crisp system suit emoji
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.5.dp, vertical = 3.dp)
+                .padding(horizontal = if (accessibleLarge) 3.dp else 4.5.dp, vertical = 3.dp)
                 .align(Alignment.TopCenter),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +262,11 @@ fun PlayingCardView(
                     fontSize = rankFontSize,
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = rankFontSize,
-                    letterSpacing = if (card.rank == Rank.TEN) (-0.8).sp else 0.sp,
+                    letterSpacing = when {
+                        card.rank != Rank.TEN -> 0.sp
+                        accessibleLarge -> (-1.1).sp
+                        else -> (-0.8).sp
+                    },
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
                 maxLines = 1,
@@ -279,7 +293,7 @@ fun PlayingCardView(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        top = cardHeight * 0.23f,
+                        top = cardHeight * if (accessibleLarge) 0.26f else 0.23f,
                         bottom = 0.dp,
                         start = 1.dp,
                         end = 1.dp,
@@ -287,10 +301,11 @@ fun PlayingCardView(
                     .align(Alignment.BottomCenter),
             )
         } else {
-            val centerEmojiSize = if (card.rank == Rank.ACE) {
-                (widthPx * 0.68f / density.density).coerceIn(22f, 58f).sp
-            } else {
-                (widthPx * 0.58f / density.density).coerceIn(19f, 50f).sp
+            val centerEmojiSize = when {
+                accessibleLarge && card.rank == Rank.ACE -> (widthPx * 0.82f / density.density).coerceIn(26f, 68f).sp
+                accessibleLarge -> (widthPx * 0.72f / density.density).coerceIn(22f, 60f).sp
+                card.rank == Rank.ACE -> (widthPx * 0.68f / density.density).coerceIn(22f, 58f).sp
+                else -> (widthPx * 0.58f / density.density).coerceIn(19f, 50f).sp
             }
             Box(
                 modifier = Modifier
@@ -347,6 +362,7 @@ fun EmptySlotView(
     isHinted: Boolean = false,
     label: String? = null,
     cornerRadius: Dp = CARD_CORNER_RADIUS,
+    cardAspectRatio: Float = if (LocalAccessibleCards.current) CARD_ACCESSIBLE_ASPECT_RATIO else CARD_ASPECT_RATIO,
 ) {
     val palette = LocalSolitaireCardPalette.current
     val isDark = LocalIsDarkTheme.current
@@ -387,7 +403,7 @@ fun EmptySlotView(
 
     Box(
         modifier = modifier
-            .aspectRatio(CARD_ASPECT_RATIO)
+            .aspectRatio(cardAspectRatio)
             .drawBehind {
                 if (useGoldFoundationGlow) {
                     drawOutwardGoldenGlow(
