@@ -107,4 +107,5 @@ data class XpAward(
     val beatFewestMoves: Boolean = false,
     val belowAverageTime: Boolean = false,
     val previousAverageTimeSeconds: Long? = null,
+    val isDebugSolved: Boolean = false,
 )

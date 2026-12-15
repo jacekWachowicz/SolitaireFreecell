@@ -243,46 +243,63 @@ fun VictoryDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = colors.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                if (award.isDebugSolved) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = colors.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
-                            text = appString(R.string.xp_earned_title),
-                            color = colors.primary,
+                            text = appString(R.string.victory_debug_solver_note),
+                            color = colors.onSecondaryContainer,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        XpBreakdownRow(
-                            label = appString(R.string.base_xp_row, difficultyName(award.difficulty)),
-                            value = "+${award.baseXp} XP",
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        XpBreakdownRow(
-                            label = appString(R.string.streak_bonus_row, award.newStreak),
-                            value = formatMultiplier(award.streakMultiplier),
-                            valueColor = colors.primary,
-                        )
-                        if (award.recordBonusXp > 0) {
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = colors.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = appString(R.string.xp_earned_title),
+                                color = colors.primary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            XpBreakdownRow(
+                                label = appString(R.string.base_xp_row, difficultyName(award.difficulty)),
+                                value = "+${award.baseXp} XP",
+                            )
                             Spacer(modifier = Modifier.height(4.dp))
                             XpBreakdownRow(
-                                label = appString(R.string.record_bonus_row),
-                                value = "+${award.recordBonusXp} XP",
-                                valueColor = palette.xpGold,
+                                label = appString(R.string.streak_bonus_row, award.newStreak),
+                                value = formatMultiplier(award.streakMultiplier),
+                                valueColor = colors.primary,
+                            )
+                            if (award.recordBonusXp > 0) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                XpBreakdownRow(
+                                    label = appString(R.string.record_bonus_row),
+                                    value = "+${award.recordBonusXp} XP",
+                                    valueColor = palette.xpGold,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            HorizontalDivider(color = colors.outlineVariant)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            XpBreakdownRow(
+                                label = appString(R.string.total_xp_row),
+                                value = "+${award.totalXpEarned} XP",
+                                valueColor = colors.primary,
+                                bold = true,
                             )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider(color = colors.outlineVariant)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        XpBreakdownRow(
-                            label = appString(R.string.total_xp_row),
-                            value = "+${award.totalXpEarned} XP",
-                            valueColor = colors.primary,
-                            bold = true,
-                        )
                     }
                 }
 

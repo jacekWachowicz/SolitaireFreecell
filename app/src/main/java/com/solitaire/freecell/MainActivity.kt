@@ -391,6 +391,7 @@ class MainActivity : ComponentActivity() {
                                         onNavigateStats = viewModel::navigateToStats,
                                         onOpenSettings = viewModel::openSettings,
                                         onOpenTutorial = viewModel::openTutorial,
+                                        onRunDebugSolver = viewModel::solveCurrentGameWithDebugSolver,
                                     )
 
                                     AppScreen.STATS -> StatsScreen(
@@ -426,6 +427,7 @@ class MainActivity : ComponentActivity() {
                     if (uiState.showSettingsDialog) {
                         SettingsDialog(
                             settings = uiState.settings,
+                            debugXpDelta = uiState.debugXpDelta,
                             onLanguageSelected = viewModel::updateLanguage,
                             onThemeSelected = viewModel::updateSelectedTheme,
                             onThemeModeSelected = viewModel::updateThemeMode,
@@ -439,6 +441,9 @@ class MainActivity : ComponentActivity() {
                             onDoubleTapSmartMoveChanged = viewModel::updateDoubleTapSmartMove,
                             onShowTimerAndScoreChanged = viewModel::updateShowTimerAndScore,
                             onHapticsChanged = viewModel::updateHapticsEnabled,
+                            onDebugOptionsChanged = viewModel::updateDebugOptionsEnabled,
+                            onAdjustDebugXp = viewModel::adjustDebugXp,
+                            onResetDebugXp = viewModel::resetDebugXp,
                             onOpenTutorial = viewModel::openTutorial,
                             onDismiss = viewModel::closeSettings,
                         )

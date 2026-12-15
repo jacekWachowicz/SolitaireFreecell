@@ -10,6 +10,7 @@ import com.solitaire.freecell.data.SoundManager
 import com.solitaire.freecell.data.ThemeMode
 import com.solitaire.freecell.domain.engine.DealGenerator
 import com.solitaire.freecell.domain.engine.FreeCellRules
+import com.solitaire.freecell.domain.engine.FreeCellSolver
 import com.solitaire.freecell.domain.engine.HintEngine
 import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Card
@@ -79,6 +80,7 @@ data class MainUiState(
     val isGeneratingDeal: Boolean = false,
     val shuffleGenerationId: Long = 0L,
     val isAutoCompleting: Boolean = false,
+    val isDebugSolving: Boolean = false,
     val canAutoComplete: Boolean = false,
     val noMoreMoves: Boolean = false,
     val victoryAward: XpAward? = null,
@@ -88,6 +90,7 @@ data class MainUiState(
     val pendingStreakResetWarning: Boolean = false,
     val lastMoveBatch: MoveAnimationBatch? = null,
     val hintPenaltyPulseId: Long = 0L,
+    val debugXpDelta: Long = 0L,
 )
 
 class GameViewModel(
@@ -106,6 +109,8 @@ class GameViewModel(
     private var isForeground: Boolean = true
     private var animationCounter: Long = 0L
     private var dealGenerationCounter: Long = 0L
+    private var persistedProfile: PlayerProfile = PlayerProfile()
+    private var debugXpDeltaValue: Long = 0L
 
     init {
         observeStorage()
@@ -115,12 +120,8 @@ class GameViewModel(
     private fun observeStorage() {
         viewModelScope.launch {
             storage.profileFlow.collect { profile ->
-                _uiState.update { state ->
-                    state.copy(
-                        profile = profile,
-                        levelProgress = XpCalculator.calculateLevelProgress(profile.totalXp),
-                    )
-                }
+                persistedProfile = profile
+                publishProfile()
             }
         }
         viewModelScope.launch {
@@ -175,6 +176,7 @@ class GameViewModel(
         val wasGenerating = _uiState.value.isGeneratingDeal
         dealGenerationJob?.cancel()
         dealGenerationJob = null
+        autoMoveJob?.cancel()
         if (!wasGenerating) {
             persistCurrentSession()
         }
@@ -184,6 +186,8 @@ class GameViewModel(
                 gameState = if (wasGenerating) null else it.gameState,
                 isGeneratingDeal = false,
                 shuffleGenerationId = 0L,
+                isAutoCompleting = false,
+                isDebugSolving = false,
                 selected = null,
                 activeHint = null,
                 showNewGameDialog = false,
@@ -336,7 +340,46 @@ class GameViewModel(
         }
     }
 
+    fun updateDebugOptionsEnabled(enabled: Boolean) {
+        if (!enabled) {
+            resetDebugXp()
+        }
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(debugOptionsEnabled = enabled) }
+        }
+    }
+
+    fun adjustDebugXp(delta: Long) {
+        val targetTotal = (persistedProfile.totalXp + debugXpDeltaValue + delta).coerceAtLeast(0L)
+        debugXpDeltaValue = targetTotal - persistedProfile.totalXp
+        publishProfile()
+    }
+
+    fun resetDebugXp() {
+        if (debugXpDeltaValue == 0L && _uiState.value.debugXpDelta == 0L) return
+        debugXpDeltaValue = 0L
+        publishProfile()
+    }
+
+    private fun publishProfile() {
+        val displayedProfile = if (debugXpDeltaValue == 0L) {
+            persistedProfile
+        } else {
+            persistedProfile.copy(
+                totalXp = (persistedProfile.totalXp + debugXpDeltaValue).coerceAtLeast(0L),
+            )
+        }
+        _uiState.update { state ->
+            state.copy(
+                profile = displayedProfile,
+                levelProgress = XpCalculator.calculateLevelProgress(displayedProfile.totalXp),
+                debugXpDelta = debugXpDeltaValue,
+            )
+        }
+    }
+
     fun resetStats() {
+        debugXpDeltaValue = 0L
         viewModelScope.launch {
             storage.resetStats()
         }
@@ -344,6 +387,7 @@ class GameViewModel(
 
     fun continueSavedGame() {
         val saved = _uiState.value.savedGamePreview ?: return
+        resetDebugXp()
         dealGenerationJob?.cancel()
         dealGenerationJob = null
         autoMoveJob?.cancel()
@@ -393,6 +437,7 @@ class GameViewModel(
             return
         }
 
+        resetDebugXp()
         dealGenerationJob?.cancel()
         autoMoveJob?.cancel()
         hintClearJob?.cancel()
@@ -512,6 +557,7 @@ class GameViewModel(
 
         dealGenerationJob?.cancel()
         dealGenerationJob = null
+        resetDebugXp()
         autoMoveJob?.cancel()
         hintClearJob?.cancel()
 
@@ -1009,7 +1055,144 @@ class GameViewModel(
         }
     }
 
+    fun solveCurrentGameWithDebugSolver() {
+        val current = _uiState.value
+        val game = current.gameState ?: return
+        if (!current.settings.debugOptionsEnabled ||
+            current.isAutoCompleting ||
+            current.isDebugSolving ||
+            game.isWon ||
+            current.isGeneratingDeal ||
+            current.shuffleGenerationId > 0L
+        ) {
+            return
+        }
+
+        resetDebugXp()
+        autoMoveJob?.cancel()
+        clearHint()
+        _uiState.update {
+            it.copy(
+                isAutoCompleting = true,
+                isDebugSolving = true,
+                selected = null,
+                activeHint = null,
+                noMoreMoves = false,
+            )
+        }
+
+        autoMoveJob = viewModelScope.launch {
+            val solution = withContext(Dispatchers.Default) {
+                FreeCellSolver.findSolutionMoves(game, maxNodes = 35_000)
+            }
+            if (solution == null) {
+                _uiState.update { it.copy(isAutoCompleting = false, isDebugSolving = false) }
+                return@launch
+            }
+
+            if (game.hasStarted) {
+                storage.updateProfile { profile ->
+                    XpCalculator.resetDifficultyStreakOnly(profile, game.difficulty)
+                }
+            }
+
+            for (move in solution) {
+                val latest = _uiState.value.gameState ?: break
+                if (latest.isWon) {
+                    handleDebugSolverVictory(latest)
+                    return@launch
+                }
+                val delayMs = if (FreeCellRules.canAutoComplete(latest)) 55L else 85L
+                delay(delayMs)
+
+                val fromIndex = when (val from = move.from) {
+                    is CardLocation.Tableau -> (latest.tableau[from.column].size - move.cards.size).coerceAtLeast(0)
+                    else -> null
+                }
+                val destStartIdx = destinationStartIndex(latest, move.to)
+                val applied = FreeCellRules.applyMove(
+                    state = latest,
+                    from = move.from,
+                    cardIndex = fromIndex,
+                    to = move.to,
+                    isAutoMove = true,
+                ) ?: break
+
+                val nextGame = applied.first
+                if (move.to is CardLocation.Foundation) {
+                    soundManager.playFoundation()
+                } else {
+                    soundManager.playCardMove()
+                }
+
+                val animBatch = MoveAnimationBatch(
+                    id = ++animationCounter,
+                    events = listOf(
+                        MoveAnimationEvent(
+                            id = ++animationCounter,
+                            from = move.from,
+                            to = move.to,
+                            cards = applied.second.cards,
+                            fromCardIndex = fromIndex,
+                            destStartIndex = destStartIdx,
+                            isFastCascade = true,
+                        ),
+                    ),
+                    hapticEffect = MoveHapticEffect.AUTO_MOVE,
+                )
+                _uiState.update {
+                    it.copy(
+                        gameState = nextGame,
+                        canAutoComplete = FreeCellRules.canAutoComplete(nextGame),
+                        lastMoveBatch = animBatch,
+                    )
+                }
+
+                if (nextGame.isWon) {
+                    handleDebugSolverVictory(nextGame)
+                    return@launch
+                }
+            }
+
+            _uiState.update { it.copy(isAutoCompleting = false, isDebugSolving = false) }
+        }
+    }
+
+    private fun handleDebugSolverVictory(wonState: GameState) {
+        autoMoveJob?.cancel()
+        soundManager.playWin()
+        val currentLevel = XpCalculator.calculateLevelProgress(persistedProfile.totalXp).level
+        val debugAward = XpAward(
+            difficulty = wonState.difficulty,
+            baseXp = 0,
+            newStreak = 0,
+            streakMultiplier = 1.0,
+            totalXpEarned = 0,
+            previousLevel = currentLevel,
+            newLevel = currentLevel,
+            leveledUp = false,
+            levelsGained = 0,
+            isDebugSolved = true,
+        )
+        viewModelScope.launch {
+            storage.clearSavedGame()
+            _uiState.update {
+                it.copy(
+                    gameState = wonState,
+                    isAutoCompleting = false,
+                    isDebugSolving = false,
+                    canAutoComplete = false,
+                    noMoreMoves = false,
+                    selected = null,
+                    activeHint = null,
+                    victoryAward = debugAward,
+                )
+            }
+        }
+    }
+
     private fun handleVictory(wonState: GameState) {
+        resetDebugXp()
         autoMoveJob?.cancel()
         soundManager.playWin()
 
@@ -1045,7 +1228,7 @@ class GameViewModel(
     private fun persistCurrentSession() {
         val s = _uiState.value
         val game = s.gameState ?: return
-        if (game.isWon || s.isGeneratingDeal || s.shuffleGenerationId > 0L || game.dealNumber == 0) return
+        if (game.isWon || s.isGeneratingDeal || s.shuffleGenerationId > 0L || s.isDebugSolving || game.dealNumber == 0) return
 
         viewModelScope.launch {
             storage.saveGame(

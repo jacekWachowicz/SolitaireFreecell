@@ -171,4 +171,15 @@
     <string name="about_version_label">Wersja %s</string>
     <string name="about_description">Klasyczny pasjans FreeCell ze sprawdzoną rozwiązywalnością rozdań, adaptacyjnymi motywami Material You i systemem rang XP.</string>
     <string name="about_github_button">GitHub</string>
+
+    <!-- Debug Options -->
+    <string name="settings_debug_options">Opcje debugowania</string>
+    <string name="settings_debug_enable">Włącz opcje debugowania</string>
+    <string name="settings_debug_enable_desc">Pokaż Solver w menu gry oraz narzędzia tymczasowego XP</string>
+    <string name="settings_debug_xp_title">Tymczasowe XP (podgląd)</string>
+    <string name="settings_debug_xp_desc">Tymczasowo zmień XP, aby sprawdzić rangi, poziomy i statystyki. Przywraca się automatycznie przy każdej grze.</string>
+    <string name="settings_debug_xp_active">Podgląd XP: %s XP</string>
+    <string name="settings_debug_xp_restore">Przywróć prawdziwe XP</string>
+    <string name="menu_debug_solver">Solver</string>
+    <string name="victory_debug_solver_note">Rozwiązane przez Solver — nie liczy się do statystyk</string>
 </resources>
