@@ -323,6 +323,12 @@ class GameViewModel(
         }
     }
 
+    fun updateHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            storage.updateSettings { it.copy(hapticsEnabled = enabled) }
+        }
+    }
+
     fun resetStats() {
         viewModelScope.launch {
             storage.resetStats()

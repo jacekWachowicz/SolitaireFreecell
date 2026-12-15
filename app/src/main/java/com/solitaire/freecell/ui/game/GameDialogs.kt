@@ -66,6 +66,7 @@ import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
 import com.solitaire.freecell.domain.model.XpAward
 import com.solitaire.freecell.ui.components.LevelBadge
+import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.components.formatMultiplier
 import com.solitaire.freecell.ui.home.accentColor
@@ -564,6 +565,7 @@ fun NewGameDialog(
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
+    val haptics = LocalSolitaireHaptics.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -601,7 +603,10 @@ fun NewGameDialog(
                     val xpBadgeText = if (isDark) Color.White else lerp(accent, Color.Black, 0.46f)
 
                     Surface(
-                        onClick = { onSelectDifficulty(diff) },
+                        onClick = {
+                            haptics?.actionClick()
+                            onSelectDifficulty(diff)
+                        },
                         shape = RoundedCornerShape(16.dp),
                         color = rowBgEnd,
                         border = BorderStroke(1.4.dp, rowBorder),

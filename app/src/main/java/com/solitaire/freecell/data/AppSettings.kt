@@ -23,6 +23,7 @@ data class AppSettings(
     val selectedThemeId: String = "material_you",
     val selectedCardBackId: String = "classic_blue",
     val soundEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true,
     val homeAnimationsEnabled: Boolean = true,
     val shuffleAnimationsEnabled: Boolean = true,
     val accessibleCards: Boolean = false,

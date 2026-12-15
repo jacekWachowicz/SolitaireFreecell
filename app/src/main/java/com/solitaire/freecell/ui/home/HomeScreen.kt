@@ -69,6 +69,7 @@ import com.solitaire.freecell.domain.model.LevelProgress
 import com.solitaire.freecell.domain.model.PlayerProfile
 import com.solitaire.freecell.ui.components.LevelBadge
 import com.solitaire.freecell.ui.components.LevelsRoadmapDialog
+import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.StreakPill
 import com.solitaire.freecell.ui.components.XpProgressBar
 import com.solitaire.freecell.ui.i18n.appString
@@ -112,6 +113,7 @@ fun HomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
+    val haptics = LocalSolitaireHaptics.current
     val nextStreakMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak + 1)
     val currentMultiplier = XpCalculator.streakMultiplier(profile.globalCurrentStreak)
     var homeRootOriginInRoot by remember { mutableStateOf(Offset.Zero) }
@@ -306,7 +308,10 @@ fun HomeScreen(
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Button(
-                                        onClick = onContinueGame,
+                                        onClick = {
+                                            haptics?.actionClick()
+                                            onContinueGame()
+                                        },
                                         enabled = !isGeneratingDeal,
                                         shape = CircleShape,
                                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
@@ -352,7 +357,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(diff) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(diff)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -372,7 +380,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.EASY) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.EASY)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -382,7 +393,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.MEDIUM) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.MEDIUM)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -399,7 +413,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.HARD) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.HARD)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -409,7 +426,10 @@ fun HomeScreen(
                                     profile = profile,
                                     nextMultiplier = nextStreakMultiplier,
                                     enabled = !isGeneratingDeal,
-                                    onClick = { onStartGame(Difficulty.EXPERT) },
+                                    onClick = {
+                                        haptics?.actionClick()
+                                        onStartGame(Difficulty.EXPERT)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),

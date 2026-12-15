@@ -27,9 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.solitaire.freecell.domain.engine.DealGenerator
 import com.solitaire.freecell.domain.model.Card
+import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.ui.components.PlayingCardView
 import com.solitaire.freecell.ui.components.rememberIsPowerSaveMode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -188,6 +191,7 @@ fun BoardShuffleLayer(
     val latestAvailHeight by rememberUpdatedState(availableTableauHeight)
     val latestIsLandscape by rememberUpdatedState(isLandscape)
     val latestOnSettleFinished by rememberUpdatedState(onSettleFinished)
+    val latestHaptics by rememberUpdatedState(LocalSolitaireHaptics.current)
 
     val unshuffledSlots = remember(
         shuffleGenerationId,
@@ -311,11 +315,26 @@ fun BoardShuffleLayer(
         if (isGeneratingDeal) {
             isDealingOut = false
             var lastNanos = 0L
+            var lastRiffleStep = -1
             while (isActive) {
                 withFrameNanos { frameNanos ->
                     if (lastNanos != 0L) {
                         val dtSec = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                         animTimeSec += dtSec
+                        if (animTimeSec >= 0.22f) {
+                            val elapsed = animTimeSec - 0.22f
+                            val cycleDuration = 0.96f
+                            val cycleIdx = (elapsed / cycleDuration).toInt()
+                            val cycleT = (elapsed % cycleDuration) / cycleDuration
+                            if (cycleT in 0.02f..0.56f) {
+                                val tickInCycle = ((cycleT - 0.02f) / 0.06f).toInt().coerceIn(0, 8)
+                                val step = cycleIdx * 10 + tickInCycle
+                                if (step != lastRiffleStep) {
+                                    lastRiffleStep = step
+                                    latestHaptics?.shuffleTick()
+                                }
+                            }
+                        }
                     }
                     lastNanos = frameNanos
                 }
@@ -361,10 +380,17 @@ fun BoardShuffleLayer(
             isDealingOut = true
 
             dealProgress.snapTo(0f)
+            val dealTicksJob = launch {
+                repeat(4) {
+                    latestHaptics?.shuffleTick()
+                    delay(60L)
+                }
+            }
             dealProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
             )
+            dealTicksJob.cancel()
             latestOnSettleFinished(shuffleGenerationId)
         }
     }

@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.engine.FreeCellRules
+import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
 import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardLocation
@@ -209,6 +210,7 @@ fun GameScreen(
     val currentOnCardTapped by rememberUpdatedState(onCardTapped)
     val currentOnCardDropped by rememberUpdatedState(onCardDropped)
     val currentIsBusy by rememberUpdatedState(uiState.isAutoCompleting || isShuffleActive)
+    val currentHaptics by rememberUpdatedState(LocalSolitaireHaptics.current)
 
     LaunchedEffect(uiState.shuffleGenerationId) {
         if (uiState.shuffleGenerationId > 0L) {
@@ -357,6 +359,9 @@ fun GameScreen(
                 bottom = topLeft.y + current.cardHeightPx,
             )
             val target = findBestDropTarget(dragRect, current.from, current.cardIndex)
+            if (target != null && target != current.hoveredTarget) {
+                currentHaptics?.dropTargetTick()
+            }
             activeDrag = current.copy(
                 pointerInRoot = pointer,
                 hoveredTarget = target,

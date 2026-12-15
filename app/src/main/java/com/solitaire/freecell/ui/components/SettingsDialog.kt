@@ -2,10 +2,17 @@ package com.solitaire.freecell.ui.components
 
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +23,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,16 +38,15 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,12 +58,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToInt
 import com.solitaire.freecell.R
 import com.solitaire.freecell.data.AppSettings
 import com.solitaire.freecell.data.ThemeMode
@@ -81,6 +92,7 @@ fun SettingsDialog(
     onAutoSafeMoveChanged: (Boolean) -> Unit,
     onDoubleTapSmartMoveChanged: (Boolean) -> Unit,
     onShowTimerAndScoreChanged: (Boolean) -> Unit,
+    onHapticsChanged: (Boolean) -> Unit,
     onOpenTutorial: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -331,6 +343,16 @@ fun SettingsDialog(
                     onCheckedChange = onShowTimerAndScoreChanged,
                 )
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                SettingToggleRow(
+                    title = appString(R.string.settings_haptics),
+                    subtitle = appString(R.string.settings_haptics_desc),
+                    checked = settings.hapticsEnabled,
+                    onCheckedChange = onHapticsChanged,
+                    isHapticsMasterToggle = true,
+                )
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Surface(
@@ -487,15 +509,59 @@ private fun ThemePresetRow(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 22.dp else 14.dp,
+        animationSpec = spring(dampingRatio = 0.54f, stiffness = 480f),
+        label = "themeCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = 520f),
+        label = "themePressScale",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainer,
+        animationSpec = tween(durationMillis = 180),
+        label = "themeContainer",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.6f),
+        animationSpec = tween(durationMillis = 180),
+        label = "themeBorder",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        animationSpec = tween(durationMillis = 180),
+        label = "themeLabelColor",
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 500f),
+        label = "themeCheckScale",
+    )
+
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) colors.primaryContainer else colors.surfaceContainer,
+        onClick = {
+            haptics?.selectionTick()
+            onClick()
+        },
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.6f),
+            color = borderColor,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -529,17 +595,22 @@ private fun ThemePresetRow(
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = appString(preset.nameResId),
-                    color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                    color = labelColor,
                     fontSize = 14.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 )
             }
-            if (selected) {
+            if (checkScale > 0.01f) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = colors.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            scaleX = checkScale
+                            scaleY = checkScale
+                        },
                 )
             }
         }
@@ -563,20 +634,168 @@ private fun OptionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        label = {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 24.dp else 12.dp,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 480f),
+        label = "chipCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 520f),
+        label = "chipScale",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainer,
+        animationSpec = tween(durationMillis = 160),
+        label = "chipContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 160),
+        label = "chipContent",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.7f),
+        animationSpec = tween(durationMillis = 160),
+        label = "chipBorder",
+    )
+
+    Surface(
+        onClick = {
+            haptics?.selectionTick()
+            onClick()
+        },
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+        modifier = modifier
+            .height(36.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
                 text = label,
+                color = contentColor,
                 fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        },
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveSwitch(
+    checked: Boolean,
+    isPressed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val thumbProgress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 480f),
+        label = "switchThumbPos",
     )
+    val thumbWidth by animateDpAsState(
+        targetValue = when {
+            isPressed -> 28.dp
+            checked -> 24.dp
+            else -> 16.dp
+        },
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = 520f),
+        label = "switchThumbWidth",
+    )
+    val thumbHeight by animateDpAsState(
+        targetValue = if (checked || isPressed) 24.dp else 16.dp,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = 520f),
+        label = "switchThumbHeight",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 550f),
+        label = "switchPressScale",
+    )
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) colors.primary else colors.surfaceContainerHighest,
+        animationSpec = tween(durationMillis = 160),
+        label = "switchTrackColor",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) colors.primary else colors.outline,
+        animationSpec = tween(durationMillis = 160),
+        label = "switchBorderColor",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) colors.onPrimary else colors.outline,
+        animationSpec = tween(durationMillis = 160),
+        label = "switchThumbColor",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = 520f),
+        label = "switchIconScale",
+    )
+
+    Box(
+        modifier = modifier
+            .size(width = 52.dp, height = 32.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(width = if (checked) 0.dp else 2.dp, color = borderColor, shape = CircleShape),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset {
+                    val minCenterPx = thumbWidth.toPx() * 0.5f + 4.dp.toPx()
+                    val maxCenterPx = 52.dp.toPx() - 4.dp.toPx() - thumbWidth.toPx() * 0.5f
+                    val targetCenterPx = 16.dp.toPx() + 20.dp.toPx() * thumbProgress
+                    val clampedCenterPx = targetCenterPx.coerceIn(
+                        minOf(minCenterPx, maxCenterPx),
+                        maxOf(minCenterPx, maxCenterPx),
+                    )
+                    val offsetX = (clampedCenterPx - thumbWidth.toPx() * 0.5f).roundToInt()
+                    IntOffset(x = offsetX, y = 0)
+                }
+                .size(width = thumbWidth, height = thumbHeight)
+                .clip(CircleShape)
+                .background(thumbColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (iconScale > 0.01f) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -585,10 +804,28 @@ private fun SettingToggleRow(
     subtitle: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    isHapticsMasterToggle: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = null,
+                onValueChange = { next ->
+                    haptics?.toggle(next, isHapticsMasterToggle = isHapticsMasterToggle)
+                    onCheckedChange(next)
+                },
+            )
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -613,9 +850,9 @@ private fun SettingToggleRow(
                 )
             }
         }
-        Switch(
+        ExpressiveSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            isPressed = isPressed,
         )
     }
 }
