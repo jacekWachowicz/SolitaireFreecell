@@ -126,6 +126,7 @@ fun PlayingCardView(
     isDropTarget: Boolean = false,
     isOnFoundation: Boolean = false,
     isDragging: Boolean = false,
+    shadowScale: Float = 1f,
     accessibleLarge: Boolean = LocalAccessibleCards.current,
     cardAspectRatio: Float = if (accessibleLarge) CARD_ACCESSIBLE_ASPECT_RATIO else CARD_ASPECT_RATIO,
 ) {
@@ -203,6 +204,10 @@ fun PlayingCardView(
         label = "cardElevation",
     )
 
+    val clampedShadowScale = shadowScale.coerceIn(0f, 1f)
+    val effectiveElevation = elevation * clampedShadowScale
+    val shadowColor = Color.Black.copy(alpha = clampedShadowScale)
+
     val courtRes = courtDrawableRes(card.rank, card.suit)
     val isDarkCardFace =
         (palette.cardFace.red * 0.299f + palette.cardFace.green * 0.587f + palette.cardFace.blue * 0.114f) < 0.35f
@@ -225,7 +230,13 @@ fun PlayingCardView(
                     )
                 }
             }
-            .shadow(elevation = elevation, shape = shape, clip = false)
+            .shadow(
+                elevation = effectiveElevation,
+                shape = shape,
+                clip = false,
+                ambientColor = shadowColor,
+                spotColor = shadowColor,
+            )
             .clip(shape)
             .background(
                 brush = Brush.verticalGradient(

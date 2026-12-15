@@ -240,6 +240,7 @@ fun BoardShuffleLayer(
                 val pos = slot?.first ?: Offset.Zero
                 PlayingCardView(
                     card = card,
+                    shadowScale = 0.15f,
                     modifier = Modifier
                         .width(cardWidth)
                         .height(cardHeight)
@@ -258,6 +259,7 @@ fun BoardShuffleLayer(
                     val pos = slot?.first ?: Offset.Zero
                     PlayingCardView(
                         card = card,
+                        shadowScale = 0.15f,
                         modifier = Modifier
                             .width(cardWidth)
                             .height(cardHeight)
@@ -387,6 +389,7 @@ fun BoardShuffleLayer(
 
             PlayingCardView(
                 card = card,
+                shadowScale = 0.15f,
                 modifier = Modifier
                     .width(cardWidth)
                     .height(cardHeight)
