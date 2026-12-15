@@ -18,7 +18,7 @@ data class AppSettings(
     val showTimerAndScore: Boolean = true,
     val zenMode: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val cardThemeMode: ThemeMode = ThemeMode.SYSTEM,
+    val cardThemeMode: ThemeMode = ThemeMode.LIGHT,
     val useDynamicColor: Boolean = true,
     val selectedThemeId: String = "material_you",
     val selectedCardBackId: String = "classic_blue",
