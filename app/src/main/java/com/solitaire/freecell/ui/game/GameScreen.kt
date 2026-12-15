@@ -1,12 +1,18 @@
 package com.solitaire.freecell.ui.game
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +20,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -94,6 +101,7 @@ import androidx.compose.ui.zIndex
 import com.solitaire.freecell.R
 import com.solitaire.freecell.domain.engine.FreeCellRules
 import com.solitaire.freecell.ui.components.LocalSolitaireHaptics
+import com.solitaire.freecell.ui.components.expressivePress
 import com.solitaire.freecell.domain.engine.XpCalculator
 import com.solitaire.freecell.domain.model.Card
 import com.solitaire.freecell.domain.model.CardLocation
@@ -292,6 +300,12 @@ fun GameScreen(
         val batch = uiState.lastMoveBatch ?: return@LaunchedEffect
         if (batch.id == processedBatchId) return@LaunchedEffect
         processedBatchId = batch.id
+
+        when (batch.hapticEffect) {
+            MoveHapticEffect.DOUBLE_TAP_MOVE -> currentHaptics?.doubleTapMove()
+            MoveHapticEffect.AUTO_MOVE -> currentHaptics?.autoMoveTick()
+            MoveHapticEffect.NONE -> Unit
+        }
 
         batch.events.forEach { event ->
             val startTopLeft = sourceTopLeftInRoot(event.from, event.fromCardIndex)
@@ -892,8 +906,14 @@ fun GameScreen(
                         // Non-modal Preparing Board status pill centered over the board while deal solver searches
                         androidx.compose.animation.AnimatedVisibility(
                             visible = uiState.isGeneratingDeal,
-                            enter = fadeIn(tween(durationMillis = 150)),
-                            exit = fadeOut(tween(durationMillis = 180)),
+                            enter = scaleIn(
+                                initialScale = 0.86f,
+                                animationSpec = spring(dampingRatio = 0.60f, stiffness = 450f),
+                            ) + fadeIn(tween(durationMillis = 150)),
+                            exit = scaleOut(
+                                targetScale = 0.90f,
+                                animationSpec = tween(durationMillis = 150),
+                            ) + fadeOut(tween(durationMillis = 160)),
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .zIndex(90f),
@@ -956,8 +976,13 @@ fun GameScreen(
 
                 // Landscape Enter Zen Mode button (bottom-right) or Discreet Exit Zen Mode button
                 if (isZenMode) {
+                    val exitZenInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
-                        onClick = onToggleZenMode,
+                        onClick = {
+                            currentHaptics?.selectionTick()
+                            onToggleZenMode()
+                        },
+                        interactionSource = exitZenInteraction,
                         enabled = !isShuffleActive,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = colors.surfaceContainerHigh,
@@ -966,6 +991,7 @@ fun GameScreen(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(12.dp)
+                            .expressivePress(exitZenInteraction, pressedScale = 0.88f)
                             .graphicsLayer {
                                 alpha = (if (isShuffleActive) 0.28f else 0.55f) * (1f - hudFractionProvider())
                             },
@@ -976,8 +1002,13 @@ fun GameScreen(
                         )
                     }
                 } else if (isLandscape) {
+                    val enterZenInteraction = remember { MutableInteractionSource() }
                     FilledTonalIconButton(
-                        onClick = onToggleZenMode,
+                        onClick = {
+                            currentHaptics?.selectionTick()
+                            onToggleZenMode()
+                        },
+                        interactionSource = enterZenInteraction,
                         enabled = !isShuffleActive,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = colors.surfaceContainerHigh,
@@ -986,6 +1017,7 @@ fun GameScreen(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(12.dp)
+                            .expressivePress(enterZenInteraction, pressedScale = 0.88f)
                             .graphicsLayer {
                                 alpha = (if (isShuffleActive) 0.35f else 0.75f) * hudFractionProvider()
                             },
@@ -1073,32 +1105,31 @@ fun GameScreen(
             )
         }
 
+        // Dialogs rendered in-window so Predictive Back & scrims cover the full edge-to-edge screen
+        if (showVictoryDialog) {
+            uiState.victoryAward?.let { award ->
+                VictoryDialog(
+                    gameState = game,
+                    award = award,
+                    finalLevelProgress = uiState.levelProgress,
+                    onNextDeal = onStartNextDeal,
+                    onChangeDifficulty = onOpenNewGameDialog,
+                    onOpenStats = onNavigateStats,
+                    onNavigateHome = onNavigateHome,
+                )
+            }
         }
-    }
-    }
 
-    // Dialogs
-    if (showVictoryDialog) {
-        uiState.victoryAward?.let { award ->
-            VictoryDialog(
-                gameState = game,
-                award = award,
-                finalLevelProgress = uiState.levelProgress,
-                onNextDeal = onStartNextDeal,
-                onChangeDifficulty = onOpenNewGameDialog,
-                onOpenStats = onNavigateStats,
-                onNavigateHome = onNavigateHome,
+        if (uiState.noMoreMoves && uiState.victoryAward == null) {
+            NoMoreMovesDialog(
+                canUndo = uiState.undoStack.isNotEmpty(),
+                onUndo = onUndo,
+                onRestart = onRestartDeal,
+                onNewGame = onOpenNewGameDialog,
             )
         }
+        }
     }
-
-    if (uiState.noMoreMoves && uiState.victoryAward == null) {
-        NoMoreMovesDialog(
-            canUndo = uiState.undoStack.isNotEmpty(),
-            onUndo = onUndo,
-            onRestart = onRestartDeal,
-            onNewGame = onOpenNewGameDialog,
-        )
     }
 }
 
@@ -1281,6 +1312,7 @@ private fun PortraitTopHud(
     onToggleZenMode: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
     val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
 
     Surface(
@@ -1306,9 +1338,16 @@ private fun PortraitTopHud(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f),
                 ) {
+                    val homeInteraction = remember { MutableInteractionSource() }
                     IconButton(
-                        onClick = onNavigateHome,
-                        modifier = Modifier.size(32.dp),
+                        onClick = {
+                            haptics?.selectionTick()
+                            onNavigateHome()
+                        },
+                        interactionSource = homeInteraction,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .expressivePress(homeInteraction, pressedScale = 0.88f),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Home,
@@ -1351,10 +1390,17 @@ private fun PortraitTopHud(
                         streak = uiState.profile.globalCurrentStreak,
                         multiplier = multiplier,
                     )
+                    val zenInteraction = remember { MutableInteractionSource() }
                     IconButton(
-                        onClick = onToggleZenMode,
+                        onClick = {
+                            haptics?.selectionTick()
+                            onToggleZenMode()
+                        },
+                        interactionSource = zenInteraction,
                         enabled = !isPreparingBoard,
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier
+                            .size(30.dp)
+                            .expressivePress(zenInteraction, pressedScale = 0.88f),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Fullscreen,
@@ -1417,6 +1463,7 @@ private fun LandscapeTopHud(
     onOpenNewGameDialog: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
     val multiplier = XpCalculator.streakMultiplier(uiState.profile.globalCurrentStreak)
 
     Surface(
@@ -1438,7 +1485,17 @@ private fun LandscapeTopHud(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onNavigateHome, modifier = Modifier.size(30.dp)) {
+                val homeInteraction = remember { MutableInteractionSource() }
+                IconButton(
+                    onClick = {
+                        haptics?.selectionTick()
+                        onNavigateHome()
+                    },
+                    interactionSource = homeInteraction,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .expressivePress(homeInteraction, pressedScale = 0.88f),
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Home,
                         contentDescription = appString(R.string.home),
@@ -1501,10 +1558,20 @@ private fun LandscapeTopHud(
                 val canUndo = uiState.undoStack.isNotEmpty() && !uiState.isAutoCompleting && !isPreparingBoard
                 val canHint = !isPreparingBoard && !uiState.isAutoCompleting && !game.isWon
                 val canNewGame = !isPreparingBoard
+                val undoInteraction = remember { MutableInteractionSource() }
+                val hintInteraction = remember { MutableInteractionSource() }
+                val newGameInteraction = remember { MutableInteractionSource() }
+                val menuInteraction = remember { MutableInteractionSource() }
                 IconButton(
-                    onClick = onUndo,
+                    onClick = {
+                        haptics?.selectionTick()
+                        onUndo()
+                    },
+                    interactionSource = undoInteraction,
                     enabled = canUndo,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier
+                        .size(32.dp)
+                        .expressivePress(undoInteraction, pressedScale = 0.88f),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Undo,
@@ -1514,9 +1581,15 @@ private fun LandscapeTopHud(
                     )
                 }
                 IconButton(
-                    onClick = onHint,
+                    onClick = {
+                        haptics?.selectionTick()
+                        onHint()
+                    },
+                    interactionSource = hintInteraction,
                     enabled = canHint,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier
+                        .size(32.dp)
+                        .expressivePress(hintInteraction, pressedScale = 0.88f),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Lightbulb,
@@ -1526,9 +1599,15 @@ private fun LandscapeTopHud(
                     )
                 }
                 IconButton(
-                    onClick = onOpenNewGameDialog,
+                    onClick = {
+                        haptics?.selectionTick()
+                        onOpenNewGameDialog()
+                    },
+                    interactionSource = newGameInteraction,
                     enabled = canNewGame,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier
+                        .size(32.dp)
+                        .expressivePress(newGameInteraction, pressedScale = 0.88f),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AddCircleOutline,
@@ -1538,7 +1617,16 @@ private fun LandscapeTopHud(
                     )
                 }
                 Box {
-                    IconButton(onClick = { onMenuToggle(true) }, modifier = Modifier.size(32.dp)) {
+                    IconButton(
+                        onClick = {
+                            haptics?.selectionTick()
+                            onMenuToggle(true)
+                        },
+                        interactionSource = menuInteraction,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .expressivePress(menuInteraction, pressedScale = 0.88f),
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Menu,
                             contentDescription = appString(R.string.menu),
@@ -1647,11 +1735,43 @@ private fun BottomActionButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 540f),
+        label = "bottomActionScale",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed) 22.dp else 14.dp,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = 500f),
+        label = "bottomActionCorner",
+    )
+    val highlightBg by animateColorAsState(
+        targetValue = if (isPressed) colors.primaryContainer.copy(alpha = 0.45f) else Color.Transparent,
+        animationSpec = tween(durationMillis = 120),
+        label = "bottomActionBg",
+    )
     val effectiveTint = if (enabled) tint else tint.copy(alpha = 0.35f)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(highlightBg)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptics?.selectionTick()
+                    onClick()
+                },
+            )
             .padding(horizontal = 4.dp, vertical = if (showLabel) 6.dp else 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1686,6 +1806,7 @@ private fun GameOverflowMenu(
     onOpenTutorial: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalSolitaireHaptics.current
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -1707,6 +1828,7 @@ private fun GameOverflowMenu(
             },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             onClick = {
+                haptics?.selectionTick()
                 onDismiss()
                 onNavigateStats()
             },
@@ -1722,6 +1844,7 @@ private fun GameOverflowMenu(
             },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             onClick = {
+                haptics?.selectionTick()
                 onDismiss()
                 onOpenTutorial()
             },
@@ -1737,6 +1860,7 @@ private fun GameOverflowMenu(
             },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             onClick = {
+                haptics?.selectionTick()
                 onDismiss()
                 onOpenSettings()
             },
@@ -1752,6 +1876,7 @@ private fun GameOverflowMenu(
             },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             onClick = {
+                haptics?.selectionTick()
                 onDismiss()
                 onNavigateHome()
             },

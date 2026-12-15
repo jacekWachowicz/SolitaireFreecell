@@ -60,13 +60,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import kotlin.math.roundToInt
 import com.solitaire.freecell.R
 import com.solitaire.freecell.data.AppSettings
 import com.solitaire.freecell.data.ThemeMode
@@ -74,6 +70,7 @@ import com.solitaire.freecell.ui.i18n.AppLanguage
 import com.solitaire.freecell.ui.i18n.appString
 import com.solitaire.freecell.ui.theme.AppThemePreset
 import com.solitaire.freecell.ui.theme.ThemeRegistry
+import kotlin.math.roundToInt
 
 private const val GITHUB_REPO_URL = "https://github.com/jacekWachowicz/SolitaireFreecell"
 
@@ -115,15 +112,17 @@ fun SettingsDialog(
 
     val configuration = LocalConfiguration.current
     val maxDialogHeight = (configuration.screenHeightDp * 0.88f).coerceAtLeast(300f).dp
+    val haptics = LocalSolitaireHaptics.current
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    ExpressiveModalDialog(
+        onDismiss = onDismiss,
+        zIndex = 200f,
+    ) { requestDismiss ->
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = colors.surfaceContainerHigh,
             tonalElevation = 6.dp,
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)
@@ -355,12 +354,19 @@ fun SettingsDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                val tutorialInteraction = remember { MutableInteractionSource() }
                 Surface(
-                    onClick = onOpenTutorial,
-                    shape = RoundedCornerShape(16.dp),
+                    onClick = {
+                        haptics?.selectionTick()
+                        onOpenTutorial()
+                    },
+                    interactionSource = tutorialInteraction,
+                    shape = RoundedCornerShape(18.dp),
                     color = colors.surfaceContainer,
                     border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .expressivePress(tutorialInteraction, pressedScale = 0.96f),
                 ) {
                     Row(
                         modifier = Modifier
@@ -468,10 +474,16 @@ fun SettingsDialog(
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
+                        val githubInteraction = remember { MutableInteractionSource() }
                         OutlinedButton(
-                            onClick = { uriHandler.openUri(GITHUB_REPO_URL) },
+                            onClick = {
+                                haptics?.selectionTick()
+                                uriHandler.openUri(GITHUB_REPO_URL)
+                            },
+                            interactionSource = githubInteraction,
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.expressivePress(githubInteraction, pressedScale = 0.94f),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -493,7 +505,16 @@ fun SettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    val closeInteraction = remember { MutableInteractionSource() }
+                    TextButton(
+                        onClick = {
+                            haptics?.selectionTick()
+                            requestDismiss()
+                        },
+                        interactionSource = closeInteraction,
+                        shape = CircleShape,
+                        modifier = Modifier.expressivePress(closeInteraction, pressedScale = 0.93f),
+                    ) {
                         Text(text = appString(R.string.close), fontWeight = FontWeight.Bold)
                     }
                 }
@@ -634,69 +655,15 @@ private fun OptionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val haptics = LocalSolitaireHaptics.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val cornerRadius by animateDpAsState(
-        targetValue = if (selected) 24.dp else 12.dp,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = 480f),
-        label = "chipCorner",
+    ExpressiveFilterChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        height = 36.dp,
+        horizontalPadding = 8.dp,
+        fontSizeSp = 12f,
     )
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
-        animationSpec = spring(dampingRatio = 0.46f, stiffness = 520f),
-        label = "chipScale",
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainer,
-        animationSpec = tween(durationMillis = 160),
-        label = "chipContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 160),
-        label = "chipContent",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.7f),
-        animationSpec = tween(durationMillis = 160),
-        label = "chipBorder",
-    )
-
-    Surface(
-        onClick = {
-            haptics?.selectionTick()
-            onClick()
-        },
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(cornerRadius),
-        color = containerColor,
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
-        modifier = modifier
-            .height(36.dp)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            },
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                color = contentColor,
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
 }
 
 @Composable

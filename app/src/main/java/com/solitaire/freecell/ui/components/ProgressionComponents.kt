@@ -1,5 +1,9 @@
 package com.solitaire.freecell.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -140,6 +145,11 @@ fun XpProgressBar(
     animatedFraction: Float = progress.progressFraction,
 ) {
     val colors = MaterialTheme.colorScheme
+    val smoothFraction by animateFloatAsState(
+        targetValue = animatedFraction.coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
+        label = "xpBarFraction",
+    )
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = "${appString(R.string.level_label, progress.level)} · ${tierLabel(progress.tier)}",
@@ -161,7 +171,7 @@ fun XpProgressBar(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(animatedFraction.coerceIn(0f, 1f))
+                    .fillMaxWidth(smoothFraction)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(50))
                     .background(colors.primary),
@@ -197,8 +207,16 @@ fun StreakPill(
     val active = streak > 0
     val colors = MaterialTheme.colorScheme
     val palette = LocalSolitaireCardPalette.current
-    val bgColor = if (active) colors.tertiaryContainer else colors.surfaceContainerHigh
-    val contentColor = if (active) colors.onTertiaryContainer else colors.onSurfaceVariant
+    val bgColor by animateColorAsState(
+        targetValue = if (active) colors.tertiaryContainer else colors.surfaceContainerHigh,
+        animationSpec = tween(durationMillis = 200),
+        label = "streakBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (active) colors.onTertiaryContainer else colors.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 200),
+        label = "streakContent",
+    )
 
     Surface(
         modifier = modifier,

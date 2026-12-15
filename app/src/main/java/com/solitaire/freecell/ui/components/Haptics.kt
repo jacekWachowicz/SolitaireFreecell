@@ -70,6 +70,19 @@ class SolitaireHaptics(
         perform(constant)
     }
 
+    fun doubleTapMove() {
+        perform(HapticFeedbackConstants.CONTEXT_CLICK)
+    }
+
+    fun autoMoveTick() {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackConstants.SEGMENT_TICK
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        perform(constant)
+    }
+
     fun orbitCardTap() {
         perform(HapticFeedbackConstants.CONTEXT_CLICK)
     }
